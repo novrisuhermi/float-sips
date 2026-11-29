@@ -11,3 +11,4 @@ res/
 *.out
 *.png
 __pycache__/
+!docs/assets/*.png
