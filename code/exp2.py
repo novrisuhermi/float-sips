@@ -1,0 +1,288 @@
+"""Phase-1 experiments: fair calendar information, refit on training + validation data, calendar-aware baselines.
+
+python exp2.py --data EJ --model <name> [--seed 0]
+  FLOAT   : FLOAT with the FAR path (as in the first version)
+  FLOATX  : FLOAT with a calendar-aware FAR path (FARX warm start)
+  FAR / FARX / FARX14 : ridge functional AR on the SIPS lags (FARX: + target-day calendar), FARX14: all 14 lags
+  LGBM    : LightGBM on lagged values at the same half-hour, neighbours, daily means and the calendar
+  Persistence / SeasonalNaive
+  any TSLib / official baseline name : the baseline plus a calendar head for the target day
+Learned models: the number of updates (boosting rounds, ridge penalty) is selected on the validation year, then the
+model is refitted on training + validation data and forecasts the test year one to seven days ahead (recursively).
+"""
+import sys, os, json, time, argparse, numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as Fn
+sys.path.insert(0, '/home/claude/code')
+from exp import Task, Seq, fit
+from float_model import FLOAT, n_params, bspline_basis
+torch.set_num_threads(1)
+RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+NCF = 28
+
+
+def calx(c):
+    a = 2 * np.pi * c['doy']
+    return torch.cat([Fn.one_hot(c['dow'], 7).float(), c['hol'].float()[:, None], Fn.one_hot(c['spec'], 16).float()[:, 1:],
+                      c['ram'].float()[:, None], torch.stack([torch.sin(a), torch.cos(a), torch.sin(2 * a), torch.cos(2 * a)], -1)], -1)
+
+
+def day_cal(task, dd):
+    dd = torch.as_tensor(dd); return {k: v[dd] for k, v in task.cal.items()}
+
+
+def set_split(task, Y):
+    """Rolling origin: train up to the end of year Y-2, validate on Y-1, test on Y (2024 keeps the original test period)."""
+    dates = pd.DatetimeIndex(task.dates); n = task.Z.shape[0]
+    s, e = [int(np.searchsorted(dates, pd.Timestamp(f'{y}-01-01'))) for y in (Y - 1, Y)]
+    f = len(dates) if Y == 2024 else int(np.searchsorted(dates, pd.Timestamp(f'{Y + 1}-01-01')))
+    task.split = (s, e - s, f - e)
+    pairs = lambda d0, d1: np.c_[np.meshgrid(np.arange(n), np.arange(d0, d1), indexing='ij')[0].ravel(), np.meshgrid(np.arange(n), np.arange(d0, d1), indexing='ij')[1].ravel()]
+    task.train, task.val, task.test = pairs(task.J, s), pairs(s, e), pairs(e, f)
+    rng = np.random.default_rng(123); task.val_sub = task.val[rng.choice(len(task.val), min(4096, len(task.val)), replace=False)]
+
+
+def aligned_lag(task):
+    """Days back to the same position relative to Eid al-Fitr one Hijri year earlier (354 or 355), nearest Eid."""
+    import data
+    anc = pd.to_datetime(sorted(data.eid_ramadan()[0].values())).values.astype('datetime64[D]')
+    days = pd.DatetimeIndex(task.dates).values.astype('datetime64[D]')
+    j = np.abs((days[:, None] - anc[None, :]).astype(int)).argmin(1); L = np.full(len(days), 354, np.int64); ok = j >= 1
+    L[ok] = (anc[j[ok]] - anc[j[ok] - 1]).astype(int)
+    return torch.as_tensor(L)
+
+
+class CalSeq(nn.Module):
+    """Sequence baseline plus a calendar head for the target day: y = f(x) + s(x) g(c_d)."""
+    def __init__(self, name, task):
+        super().__init__(); self.base = Seq(name, task)
+        self.head = nn.Sequential(nn.Linear(NCF, 64), nn.GELU(), nn.Linear(64, task.m))
+        nn.init.zeros_(self.head[2].weight); nn.init.zeros_(self.head[2].bias)
+
+    def forward(self, x, me, xd, md, cyc, cf):
+        return self.base(x, me, xd, md, cyc) + (x.std(1) + 1e-3) * self.head(cf)
+
+
+class FLOATX(FLOAT):
+    """FLOAT whose nested functional autoregression also carries functional calendar coefficients (FARX)."""
+    def __init__(self, m, **kw):
+        super().__init__(m, **kw); self.Ccal = nn.Parameter(torch.zeros(NCF, self.B.shape[1]))
+
+    def forward(self, xl, lags, prior, cal_l=None, cal_t=None, return_attn=False, mask=None):
+        out = super().forward(xl, lags, prior, cal_l, cal_t, return_attn, mask)
+        add = ((calx(cal_t) @ self.Ccal) @ self.B.T) * (xl.std((1, 2)) + 1e-3)[:, None]
+        return (out[0] + add, out[1], out[2]) if return_attn else out + add
+
+    @torch.no_grad()
+    def far_init(self, xl, y, lags, xv, yv, cx, cxv, lam_grid=(1e-3, 1e-2, 1e-1, 1.0, 10.0)):
+        def prep(xl, y, cx):
+            mu = xl.mean((1, 2)); sd = xl.std((1, 2)) + 1e-3
+            x = (xl - mu[:, None, None]) / sd[:, None, None]; yt = (y - mu[:, None]) / sd[:, None]
+            sc = torch.einsum('bkm,mn->bkn', x, self.B) / self.m
+            return torch.cat([sc.reshape(len(x), -1), cx, torch.ones(len(x), 1)], 1).double(), yt.double()
+        F, Yt = prep(xl, y, cx); Fv, Yv = prep(xv, yv, cxv)
+        Bd = self.B.double(); Pm = torch.linalg.solve(Bd.T @ Bd, Bd.T); A = Yt @ Pm.T; G = F.T @ F; R = F.T @ A; n = len(F); best = None
+        for lam in lam_grid:
+            W = torch.linalg.solve(G + lam * n * 1e-3 * torch.eye(G.shape[0], dtype=torch.float64), R)
+            v = float(((Fv @ W @ Bd.T - Yv) ** 2).mean())
+            if best is None or v < best[0]: best = (v, lam, W)
+        W = best[2].float(); nb = self.B.shape[1]; K = len(lags)
+        for k, l in enumerate(lags): self.Clin.data[int(l)] = W[k * nb:(k + 1) * nb, :].T
+        self.Ccal.data = W[K * nb:K * nb + NCF, :].clone(); self.alpha.data = W[-1].clone()
+        nn.init.zeros_(self.head2.weight); nn.init.zeros_(self.head2.bias)
+        return best[1], best[0]
+
+
+class FARXSkip:
+    """Closed-form calendar-aware functional AR (direct outputs) on the SIPS lags: the statistical expert of the gated
+    hybrid. Predictions for the fitting days are cross-fitted over 5 contiguous blocks, so the gate is trained on
+    out-of-sample errors of the expert."""
+    def __init__(self, task, lags):
+        self.t, self.lags = task, lags; self.B = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
+
+    def feats(self, P, D0=None, Pred=None):
+        xl, _, ct, _ = self.t.float_batch(P, self.lags, D0, Pred)
+        return torch.cat([(torch.einsum('bkm,mn->bkn', xl, self.B) / self.t.m).reshape(len(P), -1), calx(ct), torch.ones(len(P), 1)], 1).double()
+
+    def Y(self, P):
+        return self.t.Z[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])].double()
+
+    @staticmethod
+    def solve(F, Yv, lam):
+        return torch.linalg.solve(F.T @ F + lam * len(F) * 1e-3 * torch.eye(F.shape[1], dtype=torch.float64), F.T @ Yv)
+
+    def select(self, tr, va):
+        Ft, Yt, Fv, Yv = self.feats(tr), self.Y(tr), self.feats(va), self.Y(va); best = None
+        for lam in [1e-3, 1e-2, 1e-1, 1, 10, 100]:
+            v = float(((Fv @ self.solve(Ft, Yt, lam) - Yv) ** 2).mean())
+            if best is None or v < best[0]: best = (v, lam)
+        self.lam = best[1]; return best
+
+    def build(self, fit_pairs, all_pairs, nfold=5):
+        n, N, m = self.t.Z.shape; F, Yv = self.feats(fit_pairs), self.Y(fit_pairs); self.W = self.solve(F, Yv, self.lam)
+        self.table = torch.zeros(n, N, m)
+        self.table[torch.as_tensor(all_pairs[:, 0]), torch.as_tensor(all_pairs[:, 1])] = (self.feats(all_pairs) @ self.W).float()
+        for bk in np.array_split(np.argsort(fit_pairs[:, 1], kind='stable'), nfold):
+            keep = np.setdiff1d(np.arange(len(fit_pairs)), bk); Wk = self.solve(F[keep], Yv[keep], self.lam)
+            self.table[torch.as_tensor(fit_pairs[bk, 0]), torch.as_tensor(fit_pairs[bk, 1])] = (F[bk] @ Wk).float()
+
+    def predict(self, P, D0=None, Pred=None):
+        if D0 is None: return self.table[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])]
+        return (self.feats(P, D0, Pred) @ self.W).float()
+
+
+class Gate(nn.Module):
+    """Calendar-gated mixture of the statistical expert and a neural forecaster:
+    y = (1 - g) * FARX + g * f,  g = sigmoid(W c_d + b) in (0,1)^m, initialised at g ~ 0.018 (the expert)."""
+    def __init__(self, inner, m, b0=-4.0):
+        super().__init__(); self.inner = inner; self.gate = nn.Linear(NCF, m)
+        nn.init.zeros_(self.gate.weight); nn.init.constant_(self.gate.bias, b0)
+
+
+def train_fixed(model, fwd, pairs, steps, lr=1e-3, bs=64, seed=0):
+    torch.manual_seed(seed); rng = np.random.default_rng(seed + 7)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    for _ in range(steps):
+        model.train(); P = pairs[rng.integers(0, len(pairs), bs)]; p, y = fwd(P)
+        loss = ((p - y) ** 2).mean(); opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+
+
+@torch.no_grad()
+def rollout_fn(task, pf, H=7):
+    tr, va, te = task.split; n, _, m = task.Z.shape; N = tr + va + te
+    ii, oo = np.meshgrid(np.arange(n), np.arange(tr + va, N - H + 1), indexing='ij')
+    S = torch.as_tensor(ii.ravel()); D0 = torch.as_tensor(oo.ravel()); Pred = torch.zeros(len(S), H, m)
+    for k in range(H):
+        P = np.c_[S.numpy(), (D0 + k).numpy()]
+        Pred[:, k] = torch.cat([torch.as_tensor(pf(P[a:a + 1024], D0[a:a + 1024], Pred[a:a + 1024]), dtype=torch.float32) for a in range(0, len(P), 1024)])
+    return Pred.numpy()
+
+
+def run(a):
+    task = Task(a.data)
+    if a.test_year and a.test_year != 2024: set_split(task, a.test_year)
+    sfx = f'_y{a.test_year}' if a.test_year and a.test_year != 2024 else ''
+    out = os.path.join(RES, a.data + ('_p1' if not sfx else sfx)); os.makedirs(out, exist_ok=True)
+    tag = f"{a.model}{'+G' if a.gate else ''}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    trv = np.concatenate([task.train, task.val]); sp = json.load(open(os.path.join(RES, f'sips_{a.data}{sfx}.json')))
+    Y = lambda P: task.Z[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])]
+    model = None
+    if a.model in ('Persistence', 'SeasonalNaive'):
+        lag = 1 if a.model == 'Persistence' else 7
+        def pf(P, D0=None, Pred=None):
+            if a.model == 'Persistence' and D0 is not None: return task.Z[torch.as_tensor(P[:, 0]), D0 - 1]
+            return task.float_batch(P, [lag], D0, Pred)[0][:, 0]
+    elif a.model in ('FAR', 'FARX', 'FARX14', 'FARXH', 'FARXH0', 'FARXG', 'FARXD'):
+        lags = list(range(1, 15)) if a.model == 'FARX14' else sp['lags']
+        B = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
+        spec_ = {'FARXH': ('H', True), 'FARXH0': ('H', False), 'FARXG': ('G', False), 'FARXD': ('GH', True)}
+        extra = a.model in spec_
+        if extra:
+            LH = aligned_lag(task); LG = torch.full_like(LH, 364); cals, inter = spec_[a.model]
+            Lmax = torch.maximum(LH, LG) if 'G' in cals and 'H' in cals else (LG if cals == 'G' else LH)
+        ok = (lambda P: P[(P[:, 1] - Lmax[P[:, 1]].numpy()) >= 0]) if extra else (lambda P: P)
+        def feats(P, D0=None, Pred=None):
+            xl, _, ct, _ = task.float_batch(P, lags, D0, Pred)
+            f = [(torch.einsum('bkm,mn->bkn', xl, B) / task.m).reshape(len(P), -1)] + ([calx(ct)] if a.model != 'FAR' else [])
+            if extra:
+                dd = torch.as_tensor(P[:, 1]); ii = torch.as_tensor(P[:, 0])
+                for c_ in cals:
+                    L_ = LH if c_ == 'H' else LG; sa = task.curves(ii, (dd - L_[dd])[:, None], D0, Pred)[:, 0] @ B / task.m; f.append(sa)
+                    if inter and c_ == 'H': f += [sa * (ct['spec'] > 0).float()[:, None], sa * ct['ram'].float()[:, None]]
+            return torch.cat(f + [torch.ones(len(P), 1)], 1).double()
+        Ptr, Pva, Pall = ok(task.train), ok(task.val), ok(trv)
+        Ft, Yt, Fv, Yv = feats(Ptr), Y(Ptr).double(), feats(Pva), Y(Pva).double(); best = None
+        for lam in [1e-3, 1e-2, 1e-1, 1, 10, 100]:
+            W = torch.linalg.solve(Ft.T @ Ft + lam * len(Ft) * 1e-3 * torch.eye(Ft.shape[1], dtype=torch.float64), Ft.T @ Yt)
+            v = float(((Fv @ W - Yv) ** 2).mean())
+            if best is None or v < best[0]: best = (v, lam, W)
+        np.save(os.path.join(out, f'vpred_{tag}.npy'), (feats(task.val) @ best[2]).float().numpy())
+        Fa, Ya = feats(Pall), Y(Pall).double()
+        W = torch.linalg.solve(Fa.T @ Fa + best[1] * len(Fa) * 1e-3 * torch.eye(Fa.shape[1], dtype=torch.float64), Fa.T @ Ya)
+        pf = lambda P, D0=None, Pred=None: (feats(P, D0, Pred) @ W).float()
+        info.update(lam=best[1], best_val=best[0], lags=lags, n_params=int(W.numel()), n_fit=int(len(Pall)))
+    elif a.model == 'LGBM':
+        # trees cannot extrapolate a growing level, so every curve is expressed as a deviation from the mean of the last 7 days
+        import lightgbm as lgb
+        L14 = list(range(1, 15))
+        def feats(P, D0=None, Pred=None):
+            xl, _, ct, _ = task.float_batch(P, L14, D0, Pred); b, K, m = xl.shape
+            lev = xl[:, :7].mean((1, 2)); x = xl - lev[:, None, None]; x1 = x[:, 0]
+            F = torch.cat([x.permute(0, 2, 1).reshape(b * m, K), torch.stack([torch.roll(x1, 1, 1), torch.roll(x1, -1, 1)], -1).reshape(b * m, 2),
+                           torch.stack([x[:, 0].mean(1), x[:, 6].mean(1), xl[:, :7].std((1, 2))], -1).repeat_interleave(m, 0),
+                           torch.arange(m).repeat(b)[:, None].float(), calx(ct).repeat_interleave(m, 0)], 1).numpy()
+            return F, lev
+        def tgt(P):
+            _, lev = feats(P); return (Y(P) - lev[:, None]).reshape(-1).numpy()
+        kw = dict(learning_rate=0.05, num_leaves=63, min_child_samples=40, subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0, n_jobs=1, verbose=-1, random_state=a.seed)
+        m1 = lgb.LGBMRegressor(n_estimators=3000, **kw)
+        m1.fit(feats(task.train)[0], tgt(task.train), eval_set=[(feats(task.val)[0], tgt(task.val))], callbacks=[lgb.early_stopping(100, verbose=False)])
+        bi = int(m1.best_iteration_ or 3000); m2 = lgb.LGBMRegressor(n_estimators=bi, **kw); m2.fit(feats(trv)[0], tgt(trv))
+        def pf(P, D0=None, Pred=None):
+            F, lev = feats(P, D0, Pred)
+            return torch.tensor(m2.predict(F).reshape(len(P), task.m), dtype=torch.float32) + lev[:, None]
+        info.update(best_iter=bi, best_val=float(m1.best_score_['valid_0']['l2']))
+    else:
+        if a.model in ('FLOAT', 'FLOATX'):
+            lags = sp['lags']; w = np.array(sp['weights']); prior = torch.tensor(np.log(w / w.sum()), dtype=torch.float32); L = torch.tensor(lags)
+            mk = lambda: (FLOATX if a.model == 'FLOATX' else FLOAT)(task.m)
+            def fwd_of(mod):
+                def fwd(P, D0=None, Pred=None):
+                    xl, cl, ct, y = task.float_batch(P, lags, D0, Pred)
+                    return mod(xl, L[None].expand(len(P), -1), prior[None].expand(len(P), -1), cl, ct), y
+                return fwd
+            def init(mod, pairs):
+                rng = np.random.default_rng(a.seed); Pt = pairs[rng.choice(len(pairs), min(20000, len(pairs)), replace=False)]
+                xl, _, ct, y = task.float_batch(Pt, lags); xv, _, cv, yv = task.float_batch(task.val_sub, lags)
+                return mod.far_init(xl, y, lags, xv, yv, calx(ct), calx(cv)) if a.model == 'FLOATX' else mod.far_init(xl, y, lags, xv, yv)
+        else:
+            mk = lambda: CalSeq(a.model, task); init = None
+            def fwd_of(mod):
+                def fwd(P, D0=None, Pred=None):
+                    x, me, xd, md, cyc, y = task.win_batch(P, D0, Pred)
+                    return mod(x, me, xd, md, cyc, calx(day_cal(task, P[:, 1]))), y
+                return fwd
+        if a.gate:
+            farx = FARXSkip(task, sp['lags']); farx.select(task.train, task.val); allp = np.concatenate([task.train, task.val, task.test])
+            farx.build(task.train, allp); inner_mk, inner_fwd_of = mk, fwd_of
+            if a.model == 'FLOAT': inner_mk = lambda: FLOAT(task.m, use_lin=False)
+            mk = lambda: Gate(inner_mk(), task.m); init = None
+            def fwd_of(mod):
+                fi = inner_fwd_of(mod.inner)
+                def fwd(P, D0=None, Pred=None):
+                    out, y = fi(P, D0, Pred); yf = farx.predict(P, D0, Pred)
+                    g = torch.sigmoid(mod.gate(calx(day_cal(task, P[:, 1])))); return yf + g * (out - yf), y
+                return fwd
+        torch.manual_seed(a.seed); m1 = mk(); f1 = fwd_of(m1)
+        if init: init(m1, task.train)
+        r1 = fit(m1, f1, task, task.train, a.steps, a.lr, eval_every=100, patience=6, seed=a.seed)
+        best_step = int(min(r1['hist'], key=lambda h: h[2])[0])
+        m1.eval()      # out-of-sample validation forecasts of the stage-1 model (used by the combination step)
+        with torch.no_grad():
+            vp = torch.cat([f1(task.val[k:k + 1024])[0] for k in range(0, len(task.val), 1024)]).numpy()
+        np.save(os.path.join(out, f'vpred_{tag}.npy'), vp.astype(np.float32))
+        if a.vonly:
+            vy = Y(task.val).numpy()
+            print(f"{a.data} {tag}: validation mse {float(((vp - vy) ** 2).mean()):.4f} best_step {best_step}", flush=True); return
+        if a.gate: farx.build(trv, allp)
+        torch.manual_seed(a.seed); model = mk(); f2 = fwd_of(model)
+        if init: init(model, trv)
+        train_fixed(model, f2, trv, best_step, a.lr, seed=a.seed); model.eval()
+        pf = lambda P, D0=None, Pred=None: f2(P, D0, Pred)[0]
+        info.update(best_step=best_step, best_val=r1['best_val'], n_params=n_params(model))
+        if a.model.startswith('FLOAT'): torch.save(model.state_dict(), os.path.join(out, f'model_{tag}.pt'))
+        if a.gate:
+            with torch.no_grad(): np.save(os.path.join(out, f'gate_{tag}.npy'), torch.sigmoid(model.gate(calx(day_cal(task, task.test[:, 1])))).numpy())
+            info.update(farx_lam=farx.lam)
+    with torch.no_grad():
+        pred = torch.cat([torch.as_tensor(pf(task.test[k:k + 1024]), dtype=torch.float32) for k in range(0, len(task.test), 1024)]).numpy()
+        mp = rollout_fn(task, pf)
+    y = Y(task.test).numpy(); info.update(test_mse=float(((pred - y) ** 2).mean()), test_mae=float(np.abs(pred - y).mean()), time=time.time() - t0)
+    np.save(os.path.join(out, f'pred_{tag}.npy'), pred.astype(np.float32)); np.save(os.path.join(out, f'mpred_{tag}.npy'), mp.astype(np.float32))
+    json.dump(info, open(os.path.join(out, f'info_{tag}.json'), 'w'), default=float)
+    print(f"{a.data} {tag}: mse {info['test_mse']:.4f} mae {info['test_mae']:.4f} best_step {info.get('best_step', '-')} time {info['time']:.0f}s", flush=True)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None)
+    run(ap.parse_args())

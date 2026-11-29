@@ -1,0 +1,120 @@
+"""Data loading for the FLOAT study.
+
+Each dataset: Y (n_series, n_days, m) daily curves, dates, per-day calendar
+(dow, hol, spec = offset category to the dominant annual festival [Eid al-Fitr or Christmas] within +-7 days,
+ram = Ramadan flag, doy), chronological split (train, val, test) in days.
+"""
+import gzip, os, re, json, numpy as np, pandas as pd, holidays
+
+DATA = os.environ.get('FLOAT_DATA', '/home/claude/data')
+RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+EJ_XLSX = '/mnt/user-data/uploads/BKJP_REAL.xlsx'
+FTS = '/home/claude/prev/ffarx/FFARX_AppliedEnergy_submission/code/fts_core.py'
+
+
+def _dict_from(src, name):
+    i = src.index(name + ' = {'); j = src.index('}', i)
+    return {int(k): v for k, v in re.findall(r"(\d{4}):\s*'(\d{4}-\d{2}-\d{2})'", src[i:j])}
+
+
+def eid_ramadan():
+    s = open(FTS).read()
+    return _dict_from(s, 'EID'), _dict_from(s, 'RAMADAN')
+
+
+def _calendar(dates, hol, anchors, ram_int=()):
+    anc = pd.DatetimeIndex(pd.to_datetime(anchors)).values.astype('datetime64[D]')
+    dd = (dates.values.astype('datetime64[D]')[:, None] - anc[None, :]).astype(int)
+    off = dd[np.arange(len(dates)), np.abs(dd).argmin(1)]
+    spec = np.where(np.abs(off) <= 7, off + 8, 0)
+    ram = np.zeros(len(dates), np.int64)
+    for s, e in ram_int:
+        ram[(dates >= s) & (dates < e)] = 1
+    return dict(dow=dates.day_of_week.values.astype(np.int64), hol=np.asarray(hol).astype(np.int64),
+                spec=spec.astype(np.int64), ram=ram, doy=(dates.day_of_year.values - 1) / 365.25)
+
+
+def _xmas(dates):
+    return [f'{y}-12-25' for y in range(dates[0].year - 1, dates[-1].year + 2)]
+
+
+def _pubhol(dates, country, subdiv=None):
+    cal = holidays.country_holidays(country, subdiv=subdiv, years=range(dates[0].year, dates[-1].year + 1))
+    return np.array([d.date() in cal for d in dates], dtype=np.int64)
+
+
+def load_ej():
+    """Half-hourly load of the East Java (Indonesia) system, PLN, 2020-01-01 .. 2025-01-06 (confidential)."""
+    df = pd.read_excel(EJ_XLSX, engine='openpyxl').sort_values(['Tanggal', 'Waktu'])
+    dates = pd.DatetimeIndex(sorted(df['Tanggal'].unique()))
+    Y = df['Y'].values.reshape(len(dates), 48)[None].astype(np.float32)
+    g = df.groupby('Tanggal')
+    hol = ((g['LN'].max() + g['LNADJ'].max()) > 0).reindex(dates).values.astype(np.int64)
+    eid, ram = eid_ramadan()
+    cal = _calendar(dates, hol, [eid[y] for y in sorted(eid)],
+                    [(pd.Timestamp(ram[y]), pd.Timestamp(eid[y])) for y in sorted(eid) if y in ram])
+    tr = int((dates < '2023-01-01').sum()); va = int(((dates >= '2023-01-01') & (dates < '2024-01-01')).sum())
+    return dict(name='EJ', Y=Y, dates=dates, cal=cal, m=48, split=(tr, va, len(dates) - tr - va))
+
+
+def load_vic():
+    """Half-hourly demand, Victoria (AU), 2012-2014 (tsibbledata::vic_elec); local clock, DST days repaired."""
+    import pyreadr
+    df = pyreadr.read_r(os.path.join(DATA, 'vic_elec.rda'))['vic_elec']
+    df['Date'] = pd.to_datetime(df['Date'])
+    days = []
+    for d, g in df.groupby('Date', sort=True):
+        x = g['Demand'].values.astype(float)
+        if len(x) == 50:
+            x = np.r_[x[:4], 0.5 * (x[4:6] + x[6:8]), x[8:]]
+        elif len(x) == 46:
+            x = np.r_[x[:4], x[3] + (x[4] - x[3]) * np.array([1, 2]) / 3, x[4:]]
+        days.append(x)
+    Y = np.stack(days)[None].astype(np.float32)
+    dates = pd.DatetimeIndex(sorted(df['Date'].unique()))
+    hflag = df.groupby('Date')['Holiday'].max().reindex(dates).values.astype(np.int64)
+    cal = _calendar(dates, np.maximum(_pubhol(dates, 'AU', 'VIC'), hflag), _xmas(dates))
+    tr = int((dates < '2013-09-01').sum()); va = int(((dates >= '2013-09-01') & (dates < '2014-01-01')).sum())
+    return dict(name='VIC', Y=Y, dates=dates, cal=cal, m=48, split=(tr, va, len(dates) - tr - va))
+
+
+def load_ecl():
+    with gzip.open(os.path.join(DATA, 'electricity.txt.gz'), 'rt') as f:
+        X = np.loadtxt(f, delimiter=',', dtype=np.float32)
+    nd = X.shape[0] // 24
+    Y = X[:nd * 24].T.reshape(X.shape[1], nd, 24)
+    dates = pd.date_range('2012-01-01', periods=nd, freq='D')
+    cal = _calendar(dates, _pubhol(dates, 'PT'), _xmas(dates))
+    tr = int((dates < '2013-09-01').sum()); va = int(((dates >= '2013-09-01') & (dates < '2014-01-01')).sum())
+    return dict(name='ECL', Y=Y, dates=dates, cal=cal, m=24, split=(tr, va, nd - tr - va))
+
+
+def load_eclp():
+    """Random panel of ECL clients (the clients drawn for lag screening)."""
+    d = load('ECL'); ids = json.load(open(os.path.join(RES, 'sips_ECLp.json')))['ids']
+    d = dict(d); d['Y'] = d['Y'][ids]; d['name'] = 'ECLp'; d['ids'] = ids
+    return d
+
+
+LOADERS = dict(EJ=load_ej, VIC=load_vic, ECL=load_ecl, ECLp=load_eclp)
+
+
+def load(name, cache=True):
+    fn = os.path.join(DATA, f'{name}.npz')
+    if cache and os.path.exists(fn):
+        return np.load(fn, allow_pickle=True)['d'].item()
+    d = LOADERS[name]()
+    np.savez(fn, d=np.array(d, dtype=object))
+    return d
+
+
+def standardize(d):
+    tr = d['split'][0]; n = d['Y'].shape[0]
+    mu = d['Y'][:, :tr].reshape(n, -1).mean(1); sd = d['Y'][:, :tr].reshape(n, -1).std(1) + 1e-6
+    return ((d['Y'] - mu[:, None, None]) / sd[:, None, None]).astype(np.float32), mu, sd
+
+
+def sips_regressors(d, tr):
+    c = d['cal']
+    X = np.c_[c['hol'][:tr], (c['spec'][:tr] > 0), c['ram'][:tr], np.eye(7)[c['dow'][:tr]][:, 1:]].astype(float)
+    return X[:, X.std(0) > 0]
