@@ -6,10 +6,9 @@ ram = Ramadan flag, doy), chronological split (train, val, test) in days.
 """
 import gzip, os, re, json, numpy as np, pandas as pd, holidays
 
-DATA = os.environ.get('FLOAT_DATA', '/home/claude/data')
-RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+DATA = os.environ.get('FLOAT_DATA', __import__('os').environ.get('FLOAT_DATA', 'data'))
+RES = os.environ.get('FLOAT_RES', __import__('os').environ.get('FLOAT_RES', 'results'))
 EJ_XLSX = '/mnt/user-data/uploads/BKJP_REAL.xlsx'
-FTS = '/home/claude/prev/ffarx/FFARX_AppliedEnergy_submission/code/fts_core.py'
 
 
 def _dict_from(src, name):
@@ -17,10 +16,13 @@ def _dict_from(src, name):
     return {int(k): v for k, v in re.findall(r"(\d{4}):\s*'(\d{4}-\d{2}-\d{2})'", src[i:j])}
 
 
-def eid_ramadan():
-    s = open(FTS).read()
-    return _dict_from(s, 'EID'), _dict_from(s, 'RAMADAN')
+# Eid al-Fitr (first day, Indonesian government calendar) and Ramadan (start, end exclusive)
+EID = {2020: '2020-05-24', 2021: '2021-05-13', 2022: '2022-05-02', 2023: '2023-04-22', 2024: '2024-04-10', 2025: '2025-03-31'}
+RAMADAN = {2020: '2020-04-24', 2021: '2021-04-13', 2022: '2022-04-03', 2023: '2023-03-23', 2024: '2024-03-12', 2025: '2025-03-01'}
 
+
+def eid_ramadan():
+    return dict(EID), dict(RAMADAN)
 
 def _calendar(dates, hol, anchors, ram_int=()):
     anc = pd.DatetimeIndex(pd.to_datetime(anchors)).values.astype('datetime64[D]')
@@ -96,7 +98,21 @@ def load_eclp():
     return d
 
 
-LOADERS = dict(EJ=load_ej, VIC=load_vic, ECL=load_ecl, ECLp=load_eclp)
+def load_es():
+    """Spain, hourly total load 2015-2018 (ENTSO-E via the darts repository), local time; DST days repaired."""
+    df = pd.read_csv(os.path.join(DATA, 'spain', 'energy_dataset.csv'), usecols=['time', 'total load actual'])
+    t = pd.to_datetime(df['time'], utc=True).dt.tz_convert('Europe/Madrid')
+    s = pd.Series(df['total load actual'].values, index=t).interpolate(limit_direction='both')
+    loc = s.index.tz_localize(None)
+    g = pd.DataFrame({'y': s.values, 'date': loc.normalize(), 'hour': loc.hour}).groupby(['date', 'hour'])['y'].mean().unstack()
+    g = g.reindex(columns=range(24)).interpolate(axis=1, limit_direction='both')
+    dates = pd.DatetimeIndex(g.index); Y = g.values[None].astype(np.float32)
+    cal = _calendar(dates, _pubhol(dates, 'ES'), _xmas(dates))
+    tr = int(np.searchsorted(dates, pd.Timestamp('2017-01-01'))); va = int(np.searchsorted(dates, pd.Timestamp('2018-01-01'))) - tr
+    return dict(name='ES', Y=Y, dates=dates, cal=cal, m=24, split=(tr, va, len(dates) - tr - va))
+
+
+LOADERS = dict(EJ=load_ej, VIC=load_vic, ECL=load_ecl, ECLp=load_eclp, ES=load_es)
 
 
 def load(name, cache=True):

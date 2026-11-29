@@ -1,10 +1,10 @@
 """SIPS sensitivity to (q, pi-mass, K_max) and attention faithfulness (attention-only masking) for FLOATX."""
 import sys, json, numpy as np, torch
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from sips import bh
 from exp import Task
 from exp2 import FLOATX
-RES = '/home/claude/res'
+RES = __import__('os').environ.get('FLOAT_RES', 'results')
 
 def select(pi, pv, q, mass, kmax):
     pi = np.abs(np.array(pi)); cand = np.where(bh(np.array(pv), q))[0]

@@ -1,6 +1,6 @@
 """Tables for the Phase-1 experiments (res/<data>_p1): accuracy in MW, DM tests, MCS, day types and 1-7 day horizons."""
 import sys, os, json, glob, numpy as np
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import post
 from post import DS_, dm_test, mcs
 from exp import Task

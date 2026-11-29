@@ -11,7 +11,7 @@ S3  S1 + a lag-14 operator acting on the shape only (level-invisible lag), L = {
 """
 import sys, json, time, argparse, os
 import numpy as np, torch
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import sips
 from float_model import FLOAT, n_params, bspline_basis
 
@@ -173,7 +173,7 @@ if __name__ == '__main__':
     ap.add_argument('--reps', default='0-49'); ap.add_argument('--multi', action='store_true')
     a = ap.parse_args()
     r0, r1 = map(int, a.reps.split('-'))
-    fn = f'/home/claude/res/sim_{a.mode}_{a.scen}.jsonl'
+    fn = f'{RES}/sim_{a.mode}_{a.scen}.jsonl'
     for rep in range(r0, r1 + 1):
         res = screening(a.scen, rep, multi=a.multi) if a.mode == 'screen' else forecasting(a.scen, rep)
         res['rep'] = rep

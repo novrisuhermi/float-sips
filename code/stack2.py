@@ -2,13 +2,13 @@
 year (penalty chosen by 5-fold blocked cross-validation inside that year); rolling-origin aware; partner control =
 equal-weight pair of the network with the other network of lowest validation error."""
 import sys, os, json, numpy as np, torch
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from exp import Task
 from exp2 import set_split
 from stack import zdesign, fit_gate
 from post import dm_test
 torch.set_num_threads(1)
-RES = '/home/claude/res'
+RES = __import__('os').environ.get('FLOAT_RES', 'results')
 NETS = ['TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'TiDE', 'iTransformer', 'CycleNet', 'DLinear', 'FLOAT', 'FLOATX']
 
 

@@ -2,10 +2,10 @@
 + calendar), FARX14 (all 14 lags + calendar), FAR (SIPS lags, no calendar), LightGBM, and the other network with the
 lowest validation error (chosen without test data)."""
 import sys, os, json, glob, numpy as np
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from post_p1 import P1, daytypes
 from post import dm_test
-RES = '/home/claude/res'
+RES = __import__('os').environ.get('FLOAT_RES', 'results')
 NETS = ['TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'TiDE', 'iTransformer', 'CycleNet', 'DLinear', 'SparseTSF', 'FLOAT', 'FLOATX']
 
 

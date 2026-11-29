@@ -1,6 +1,6 @@
 """Run SIPS (and PACF / SIPS-K variants) on the training part of each real dataset."""
 import numpy as np, json, sys, time
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import data, sips
 out = {}
 rng = np.random.default_rng(0)
@@ -30,5 +30,5 @@ for name in sys.argv[1:]:
     out[name] = dict(per=per, freq=freq.tolist(), mass=mass.tolist(), lags=cons, weights=wcons, pacf_lags=pcons,
                      pacf_freq=pf.tolist(), mean_time=float(np.mean([r['time'] for r in per])))
     if n == 1: out[name]['multi_lags'] = per[0]['multi_lags']
-    json.dump(out[name], open(f'/home/claude/res/sips_{name}.json', 'w'), default=lambda o: o if not isinstance(o, np.generic) else o.item())
+    json.dump(out[name], open(f'{RES}/sips_{name}.json', 'w'), default=lambda o: o if not isinstance(o, np.generic) else o.item())
     print('DONE', name, 'consensus', cons, np.round(wcons, 3), 'freq', np.round(freq, 2), 'pacf', pcons, flush=True)

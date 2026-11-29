@@ -6,14 +6,14 @@ data (test year, day-ahead and recursive 1-7 days ahead). z(c) = [1, weekend, ho
 Ablations: A equal weights 0.5, C one constant weight, T time-of-day weight; G is the proposed calendar gate.
 """
 import sys, os, json, numpy as np, torch
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from exp import Task
 from exp2 import FARXSkip
 from float_model import bspline_basis
 from post_p1 import P1, daytypes
 from post import dm_test
 torch.set_num_threads(1)
-RES = '/home/claude/res'
+RES = __import__('os').environ.get('FLOAT_RES', 'results')
 EXPERTS = ['TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'TiDE', 'iTransformer', 'CycleNet', 'DLinear', 'SparseTSF', 'FLOAT', 'FLOATX']
 
 

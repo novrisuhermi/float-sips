@@ -38,3 +38,10 @@ One-year-back token for the networks (+L), test MAPE:
 PatchTST 1.73 -> 2.02 (worse, DM p = 0.01), DLinear 1.92 -> 1.91.  2023: FLOATX 1.56 -> 1.52, SegRNN 1.41 -> 1.44.
 Not a consistent plug-in gain; no network with the token beats the linear FARXG (1.52 / 1.49).
 Equal-weight combination of a +L network with FARXG: 2024 1.43-1.62, 2023 1.35-1.42 (consistent gain over the network).
+
+## 6. Cross-dataset benchmark (results/summary.json)
+Test sets: East Java 2024, East Java 2023, Victoria 2014, Spain 2018 (ECL customer panel still running).
+Expert chosen on validation: FARXG (East Java), FARX (Victoria, Spain). SIPS-L selects 365 d for East Java and Spain,
+357 d for Victoria; the annual lag passes the validation gate only for East Java.
+Equal-weight combination with the expert improves 26 of 27 networks significantly (DM 5%), by 1.0-19.0% (median 8.5%);
+in 24 of 27 cases it is not significantly different from averaging with a second network.

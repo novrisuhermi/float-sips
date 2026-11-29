@@ -1,7 +1,7 @@
 """Effect of the one-year-back lag token (+L) per network and test year: single-model accuracy, DM test, day types,
 and the equal-weight combination with the annual-lag linear expert FARXG."""
 import sys, numpy as np
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from stack2 import Ev
 from post import dm_test
 NETS = ['FLOATX', 'FLOAT', 'TimeXer', 'SegRNN', 'TimeMixer', 'PatchTST', 'DLinear', 'iTransformer', 'CycleNet', 'TiDE']
