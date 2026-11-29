@@ -61,6 +61,24 @@ class CalSeq(nn.Module):
         return self.base(x, me, xd, md, cyc) + (x.std(1) + 1e-3) * self.head(cf)
 
 
+def win_batch_L(task, P, D0=None, Pred=None, L=364):
+    """Sequence-model window with a long-range lag token: the curve of day d-L, then the last J contiguous days."""
+    J, m = task.J, task.m; i = torch.as_tensor(P[:, 0]); dd = torch.as_tensor(P[:, 1]); K = J + 1
+    days = torch.cat([(dd - L)[:, None], dd[:, None] - J + torch.arange(J)[None]], 1)
+    x = task.curves(i, days, D0, Pred).reshape(len(P), K * m, 1)
+    dmk = task.daymark[days]; D = dmk.shape[-1]
+    me = torch.cat([task.tod.repeat(K)[None, :, None].expand(len(P), K * m, 1), dmk[:, :, None, :].expand(len(P), K, m, D).reshape(len(P), K * m, D)], -1)
+    fut = torch.cat([task.tod[None, :, None].expand(len(P), m, 1), task.daymark[dd][:, None, :].expand(len(P), m, D)], -1)
+    return x, me, torch.cat([x[:, -m:], torch.zeros(len(P), m, 1)], 1), torch.cat([me[:, -m:], fut], 1), task.cal['dow'][days[:, 0]] * m, task.Z[i, dd]
+
+
+class CalSeqL(CalSeq):
+    """CalSeq whose network sees J + 1 day-curves (the long-range lag token first)."""
+    def __init__(self, name, task):
+        import copy
+        tv = copy.copy(task); tv.J = task.J + 1; super().__init__(name, tv)
+
+
 class FLOATX(FLOAT):
     """FLOAT whose nested functional autoregression also carries functional calendar coefficients (FARX)."""
     def __init__(self, m, **kw):
@@ -161,7 +179,9 @@ def run(a):
     if a.test_year and a.test_year != 2024: set_split(task, a.test_year)
     sfx = f'_y{a.test_year}' if a.test_year and a.test_year != 2024 else ''
     out = os.path.join(RES, a.data + ('_p1' if not sfx else sfx)); os.makedirs(out, exist_ok=True)
-    tag = f"{a.model}{'+G' if a.gate else ''}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    tag = f"{a.model}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    if a.annual:
+        task.train = task.train[task.train[:, 1] >= a.L]
     trv = np.concatenate([task.train, task.val]); sp = json.load(open(os.path.join(RES, f'sips_{a.data}{sfx}.json')))
     Y = lambda P: task.Z[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])]
     model = None
@@ -176,7 +196,7 @@ def run(a):
         spec_ = {'FARXH': ('H', True), 'FARXH0': ('H', False), 'FARXG': ('G', False), 'FARXD': ('GH', True)}
         extra = a.model in spec_
         if extra:
-            LH = aligned_lag(task); LG = torch.full_like(LH, 364); cals, inter = spec_[a.model]
+            LH = aligned_lag(task); LG = torch.full_like(LH, a.L); cals, inter = spec_[a.model]
             Lmax = torch.maximum(LH, LG) if 'G' in cals and 'H' in cals else (LG if cals == 'G' else LH)
         ok = (lambda P: P[(P[:, 1] - Lmax[P[:, 1]].numpy()) >= 0]) if extra else (lambda P: P)
         def feats(P, D0=None, Pred=None):
@@ -222,8 +242,10 @@ def run(a):
         info.update(best_iter=bi, best_val=float(m1.best_score_['valid_0']['l2']))
     else:
         if a.model in ('FLOAT', 'FLOATX'):
-            lags = sp['lags']; w = np.array(sp['weights']); prior = torch.tensor(np.log(w / w.sum()), dtype=torch.float32); L = torch.tensor(lags)
-            mk = lambda: (FLOATX if a.model == 'FLOATX' else FLOAT)(task.m)
+            lags = sp['lags'] + ([a.L] if a.annual else []); w = np.array(sp['weights'] + ([min(sp['weights'])] if a.annual else []))
+            prior = torch.tensor(np.log(w / w.sum()), dtype=torch.float32); L = torch.tensor(lags)
+            kw_ = dict(jmax=max(364, a.L), long_lags=True) if a.annual else {}
+            mk = lambda: (FLOATX if a.model == 'FLOATX' else FLOAT)(task.m, **kw_)
             def fwd_of(mod):
                 def fwd(P, D0=None, Pred=None):
                     xl, cl, ct, y = task.float_batch(P, lags, D0, Pred)
@@ -234,10 +256,11 @@ def run(a):
                 xl, _, ct, y = task.float_batch(Pt, lags); xv, _, cv, yv = task.float_batch(task.val_sub, lags)
                 return mod.far_init(xl, y, lags, xv, yv, calx(ct), calx(cv)) if a.model == 'FLOATX' else mod.far_init(xl, y, lags, xv, yv)
         else:
-            mk = lambda: CalSeq(a.model, task); init = None
+            mk = (lambda: CalSeqL(a.model, task)) if a.annual else (lambda: CalSeq(a.model, task)); init = None
+            wb = (lambda P, D0=None, Pred=None: win_batch_L(task, P, D0, Pred, L=a.L)) if a.annual else task.win_batch
             def fwd_of(mod):
                 def fwd(P, D0=None, Pred=None):
-                    x, me, xd, md, cyc, y = task.win_batch(P, D0, Pred)
+                    x, me, xd, md, cyc, y = wb(P, D0, Pred)
                     return mod(x, me, xd, md, cyc, calx(day_cal(task, P[:, 1]))), y
                 return fwd
         if a.gate:
@@ -284,5 +307,5 @@ def run(a):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None)
+    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364)
     run(ap.parse_args())

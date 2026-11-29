@@ -24,3 +24,17 @@ to the expert (selected update 0 for 6 of 9 networks).
 SIPS sensitivity (27 settings of q, pi-mass, K_max): East Java 2 lag sets, Victoria 6.
 Attention faithfulness (East Java, FLOATX): the most-attended lag is the most influential one on 37% of days; correlation 0.19.
 Under the fair setting SIPS lags vs all 14 lags make no material difference (FARX 1.71 vs FARX14 1.74; 2023: 1.61 vs 1.61).
+
+## 5. Long-range lags (SIPS-L) and one-year-back tokens
+SIPS-L (autocorrelation of the residuals of the SIPS weekly regression-SARIMA at candidate lags 357, 364, 365, 371, 728
+and the Hijri map aligned at Eid; Bartlett test, BH q = 0.05; training data only):
+East Java selects 365 at both origins (r = +0.145, p = 1e-4; r = +0.167, p = 0.002); 364 is not significant; the Hijri map
+gives p = 0.019 (2024 origin) and 0.25 (2023 origin) and is not selected. Victoria selects 357, which worsens the
+validation error (0.211 vs 0.189 without it): long lags need a validation check.
+Curve token at 364 (the selected 365 rounded to a whole number of weeks, same weekday) vs 365 in FARXG: equivalent on
+validation (2024: 0.0421 vs 0.0426; 2023: 0.0492 vs 0.0493) and test.
+One-year-back token for the networks (+L), test MAPE:
+2024: FLOATX 1.68 -> 1.54, FLOAT 1.82 -> 1.81, TimeXer 1.61 -> 1.64, SegRNN 1.62 -> 1.53, TimeMixer 1.63 -> 1.57,
+PatchTST 1.73 -> 2.02 (worse, DM p = 0.01), DLinear 1.92 -> 1.91.  2023: FLOATX 1.56 -> 1.52, SegRNN 1.41 -> 1.44.
+Not a consistent plug-in gain; no network with the token beats the linear FARXG (1.52 / 1.49).
+Equal-weight combination of a +L network with FARXG: 2024 1.43-1.62, 2023 1.35-1.42 (consistent gain over the network).

@@ -67,7 +67,7 @@ class CalEmb(nn.Module):
 
 class FLOAT(nn.Module):
     def __init__(self, m, c=32, nb=12, rank=8, heads=4, n_enc=2, n_dec=1, drop=0.1, jmax=14,
-                 use_cal=True, use_attn=True, use_fko=True, use_lin=True, use_prior=True, n_tf=3):
+                 use_cal=True, use_attn=True, use_fko=True, use_lin=True, use_prior=True, n_tf=3, long_lags=False):
         super().__init__()
         self.m, self.c, self.H = m, c, heads
         self.use_cal, self.use_attn, self.use_lin, self.use_prior = use_cal, use_attn, use_lin, use_prior
@@ -79,7 +79,8 @@ class FLOAT(nn.Module):
         self.register_buffer('tf', tf)
         self.lift = nn.Linear(1 + 2 * n_tf, c)
         self.cal = CalEmb(c) if use_cal else None
-        self.lag_mod = nn.Embedding(7, c); self.lag_wk = nn.Embedding(3, c)
+        self.long_lags = long_lags   # long-range lag tokens (e.g. one year back) get their own 'weeks back' category
+        self.lag_mod = nn.Embedding(7, c); self.lag_wk = nn.Embedding(4 if long_lags else 3, c)
         self.film_in = nn.Linear(c, 2 * c)
         self.enc = nn.ModuleList([OpBlock(c, B, rank, drop, use_fko) for _ in range(n_enc)])
         # daypart gates g_h(t) = softmax_h(B C_g); initialised to tile the day
@@ -134,7 +135,9 @@ class FLOAT(nn.Module):
         mu = xl.mean((1, 2)); sd = xl.std((1, 2)) + 1e-3
         x = (xl - mu[:, None, None]) / sd[:, None, None]
         v = self.lift(torch.cat([x[..., None], self.tf.expand(b, K, m, -1)], -1))
-        z = self.lag_mod(lags % 7) + self.lag_wk(torch.clamp(lags // 7, max=2))
+        wk = torch.clamp(lags // 7, max=2)
+        if self.long_lags: wk = torch.where(lags > 21, torch.full_like(wk, 3), wk)
+        z = self.lag_mod(lags % 7) + self.lag_wk(wk)
         if self.use_cal:
             z = z + self.cal(cal_l)
         sc, sh = self.film_in(z).chunk(2, -1)
