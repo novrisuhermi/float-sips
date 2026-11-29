@@ -1,0 +1,13 @@
+data/
+res/
+*.npy
+*.npz
+*.pt
+*.xlsx
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.png
+__pycache__/
