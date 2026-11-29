@@ -267,6 +267,7 @@ def run(a):
         np.save(os.path.join(out, f'qlo_{tag}.npy'), torch.cat([o[1] for o in to]).numpy().astype(np.float32)); np.save(os.path.join(out, f'qhi_{tag}.npy'), torch.cat([o[2] for o in to]).numpy().astype(np.float32))
         for key in ('route', 'gate'): np.save(os.path.join(out, f'{key}_{tag}.npy'), torch.cat([o[3][key] for o in to]).numpy().astype(np.float32))
         np.save(os.path.join(out, f'attn_{tag}.npy'), torch.cat([o[3]['attn'] for o in to]).numpy().astype(np.float32))
+        torch.save(model.state_dict(), os.path.join(out, f'model_{tag}.pt'))
         pf = lambda P, D0=None, Pred=None: f2(P, D0, Pred)[0]
         info.update(best_step=best_step, best_val=best[0], n_params=n_params(model), anchor=a.anchor, lags=lags, abl=sorted(ab), hist=hist)
     elif a.model == 'LGBM':

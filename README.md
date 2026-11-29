@@ -26,6 +26,7 @@ lag screening with false-discovery control · functional autoregression with cal
 ## 🧠 SAFE — Statistically Anchored Functional Experts
 
 <p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
+<p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained East Java model (learned kernel, attention, routing, gate, no-harm selection). Curves are illustrative; model internals are real.</sub></p>
 
 SAFE turns the screened structure into the first layer of a deep functional network. A closed-form functional anchor
 (FARX/FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens**
@@ -36,12 +37,12 @@ correction applies; **quantile offsets** with **conformal calibration** give int
 
 | Test set | Anchor | SAFE | Best network | SAFE ⊕ network |
 |---|---|---|---|---|
-| East Java 2024 | FARXG · 1.52 | **1.48** | TimeXer · 1.61 | **1.41** (TimeMixer) |
+| East Java 2024 | FARXG · 1.52 | **1.46** (2 seeds) | TimeXer · 1.61 | **1.40** (TimeMixer) |
 | East Java 2023 | FARXG · 1.49 | 1.49 (kept the anchor) | SegRNN · 1.41 | 1.47 (DLinear) |
 | Victoria 2014 | FARX · 4.17 | 4.17 (kept the anchor) | DLinear · 3.85 | 3.94 (SegRNN) |
 | Spain 2018 | FARX · 5.21 | 5.18 | iTransformer · 5.01 | 5.05 (TimeXer) |
 
-MAPE (%), one seed. Ablations (East Java 2024): without the anchor token SAFE never improves on its anchor; routing trades
+MAPE (%); East Java 2024 averages two seeds (DM p = 0.003 vs the anchor, 0.034 vs TimeXer), other sets one seed. Ablations (East Java 2024): without the anchor token or without the one-year-back token SAFE never improves on its anchor; routing trades
 accuracy between holidays and the festival window; an in-sample anchor did better than a cross-fitted one (1.44 vs 1.48).
 
 <p align="center"><img src="docs/assets/safe_interpretation.png" width="95%" alt="SAFE interpretation"></p>
