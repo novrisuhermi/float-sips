@@ -22,6 +22,30 @@ lag screening with false-discovery control · functional autoregression with cal
 - **A partner for any network.** Averaging the expert with a neural forecaster improves **26 of 27** networks significantly (Diebold–Mariano, 5%), by 1.0–19.0% (median 8.5%) — the gain of a second deep network for the cost of one ridge fit.
 - **Honest negatives.** Calendar gates, joint training, Hijri-aligned lags and one-year-back tokens for networks were tested and did not help robustly; see [`RESULTS_LOG.md`](RESULTS_LOG.md).
 
+
+## 🧠 SAFE — Statistically Anchored Functional Experts
+
+<p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
+
+SAFE turns the screened structure into the first layer of a deep functional network. A closed-form functional anchor
+(FARX/FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens**
+(FiLM by lag and calendar), processed by **low-rank spline integral operators** (FLOAT blocks) and **calendar-queried
+daypart attention**; a **calendar-routed mixture of correction experts** and a **gate g(t, c)** decide where the
+correction applies; **quantile offsets** with **conformal calibration** give intervals. Early stopping includes update 0
+(= the anchor), so the network is kept only if it improves the validation error (*no-harm selection*).
+
+| Test set | Anchor | SAFE | Best network | SAFE ⊕ network |
+|---|---|---|---|---|
+| East Java 2024 | FARXG · 1.52 | **1.48** | TimeXer · 1.61 | **1.41** (TimeMixer) |
+| East Java 2023 | FARXG · 1.49 | 1.49 (kept the anchor) | SegRNN · 1.41 | 1.47 (DLinear) |
+| Victoria 2014 | FARX · 4.17 | 4.17 (kept the anchor) | DLinear · 3.85 | 3.94 (SegRNN) |
+| Spain 2018 | FARX · 5.21 | 5.18 | iTransformer · 5.01 | 5.05 (TimeXer) |
+
+MAPE (%), one seed. Ablations (East Java 2024): without the anchor token SAFE never improves on its anchor; routing trades
+accuracy between holidays and the festival window; an in-sample anchor did better than a cross-fitted one (1.44 vs 1.48).
+
+<p align="center"><img src="docs/assets/safe_interpretation.png" width="95%" alt="SAFE interpretation"></p>
+
 ## 🔍 How it works
 
 | Step | What it does | Code |
@@ -30,7 +54,7 @@ lag screening with false-discovery control · functional autoregression with cal
 | 2. SIPS | weekly regression-SARIMA on the calendar-adjusted daily mean → implied AR(∞) weights → delta-method SEs, Akaike averaging, BH-FDR, mass rule | `code/sips.py`, `code/run_sips.py` |
 | 3. SIPS-L | residual autocorrelation at long and calendar-mapped lags (357, 364, 365, 371, 728 days, Hijri map) with BH-FDR; rounding to whole weeks; validation gate | `code/sips_long.py` |
 | 4. Expert | FARX: functional AR on the screened lags + calendar coefficient functions, ridge in closed form | `code/exp2.py` |
-| 5. Networks | TimeXer, TimeMixer, SegRNN, PatchTST, iTransformer, DLinear, … with a calendar head; FLOAT | `code/exp2.py`, `code/float_model.py` |
+| 5. Networks | TimeXer, TimeMixer, SegRNN, PatchTST, iTransformer, DLinear, … with a calendar head; FLOAT; **SAFE** | `code/exp2.py`, `code/float_model.py`, `code/safe_model.py` |
 | 6. Combination | weights from out-of-sample validation forecasts; DM tests and model confidence sets | `code/bench.py` |
 
 <p align="center"><img src="docs/assets/screening.png" width="92%" alt="screening"></p>
@@ -70,6 +94,7 @@ python code/run_sips.py VIC ES             # SIPS on the training years
 python code/sips_long.py                   # SIPS-L residual screening
 python code/exp2.py --data ES --model FARX       # screened functional expert (closed form)
 python code/exp2.py --data ES --model TimeXer    # network + calendar head, refit on train + validation
+python code/exp2.py --data EJ --model SAFE --anchor FARXG   # SAFE (use --abl nomoe,nogate,... for ablations)
 python code/bench.py                       # benchmark, expert selection, combinations, DM tests, MCS
 python tools/make_readme_figures.py && python tools/plot_summary.py
 ```

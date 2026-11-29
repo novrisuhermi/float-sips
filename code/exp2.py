@@ -113,12 +113,15 @@ class FARXSkip:
     """Closed-form calendar-aware functional AR (direct outputs) on the SIPS lags: the statistical expert of the gated
     hybrid. Predictions for the fitting days are cross-fitted over 5 contiguous blocks, so the gate is trained on
     out-of-sample errors of the expert."""
-    def __init__(self, task, lags):
-        self.t, self.lags = task, lags; self.B = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
+    def __init__(self, task, lags, annual=None):
+        self.t, self.lags, self.annual = task, lags, annual; self.B = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
 
     def feats(self, P, D0=None, Pred=None):
         xl, _, ct, _ = self.t.float_batch(P, self.lags, D0, Pred)
-        return torch.cat([(torch.einsum('bkm,mn->bkn', xl, self.B) / self.t.m).reshape(len(P), -1), calx(ct), torch.ones(len(P), 1)], 1).double()
+        f = [(torch.einsum('bkm,mn->bkn', xl, self.B) / self.t.m).reshape(len(P), -1), calx(ct)]
+        if self.annual:
+            dd = torch.as_tensor(P[:, 1]); f.append(self.t.curves(torch.as_tensor(P[:, 0]), (dd - self.annual)[:, None], D0, Pred)[:, 0] @ self.B / self.t.m)
+        return torch.cat(f + [torch.ones(len(P), 1)], 1).double()
 
     def Y(self, P):
         return self.t.Z[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])].double()
@@ -138,7 +141,7 @@ class FARXSkip:
         n, N, m = self.t.Z.shape; F, Yv = self.feats(fit_pairs), self.Y(fit_pairs); self.W = self.solve(F, Yv, self.lam)
         self.table = torch.zeros(n, N, m)
         self.table[torch.as_tensor(all_pairs[:, 0]), torch.as_tensor(all_pairs[:, 1])] = (self.feats(all_pairs) @ self.W).float()
-        for bk in np.array_split(np.argsort(fit_pairs[:, 1], kind='stable'), nfold):
+        for bk in (np.array_split(np.argsort(fit_pairs[:, 1], kind='stable'), nfold) if nfold else []):
             keep = np.setdiff1d(np.arange(len(fit_pairs)), bk); Wk = self.solve(F[keep], Yv[keep], self.lam)
             self.table[torch.as_tensor(fit_pairs[bk, 0]), torch.as_tensor(fit_pairs[bk, 1])] = (F[bk] @ Wk).float()
 
@@ -179,7 +182,7 @@ def run(a):
     if a.test_year and a.test_year != 2024: set_split(task, a.test_year)
     sfx = f'_y{a.test_year}' if a.test_year and a.test_year != 2024 else ''
     out = os.path.join(RES, a.data + ('_p1' if not sfx else sfx)); os.makedirs(out, exist_ok=True)
-    tag = f"{a.model}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    tag = f"{a.model}{'-' + a.abl.replace(',', '-') if a.abl else ''}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
     if a.annual:
         task.train = task.train[task.train[:, 1] >= a.L]
     trv = np.concatenate([task.train, task.val]); sp = json.load(open(os.path.join(RES, f'sips_{a.data}{sfx}.json')))
@@ -219,6 +222,53 @@ def run(a):
         W = torch.linalg.solve(Fa.T @ Fa + best[1] * len(Fa) * 1e-3 * torch.eye(Fa.shape[1], dtype=torch.float64), Fa.T @ Ya)
         pf = lambda P, D0=None, Pred=None: (feats(P, D0, Pred) @ W).float()
         info.update(lam=best[1], best_val=best[0], lags=lags, n_params=int(W.numel()), n_fit=int(len(Pall)))
+    elif a.model == 'SAFE':
+        from safe_model import SAFE, safe_loss
+        ab = set(a.abl.split(',')) if a.abl else set(); Lann = a.L if a.anchor == 'FARXG' else None
+        lags = sp['lags'] + ([Lann] if Lann and 'noann' not in ab else []); w = np.array(sp['weights'] + ([min(sp['weights'])] if Lann and 'noann' not in ab else []))
+        prior = torch.tensor(np.log(w / w.sum()), dtype=torch.float32); Lt = torch.tensor(lags)
+        if Lann: task.train = task.train[task.train[:, 1] >= Lann]
+        trv = np.concatenate([task.train, task.val]); allp = np.concatenate([task.train, task.val, task.test])
+        farx = FARXSkip(task, sp['lags'], annual=Lann); farx.select(task.train, task.val); nf = 0 if 'nocf' in ab else 5
+        mk = lambda: SAFE(task.m, use_moe='nomoe' not in ab, use_gate='nogate' not in ab, use_anchor_token='noatok' not in ab, use_attn='noattn' not in ab)
+        def fwd_of(mod):
+            def fwd(P, D0=None, Pred=None, full=False):
+                xl, cl, ct, y = task.float_batch(P, lags, D0, Pred)
+                out = mod(xl, Lt[None].expand(len(P), -1), prior[None].expand(len(P), -1), farx.predict(P, D0, Pred), cl, ct, calx(ct))
+                return (out if full else out[0]), y
+            return fwd
+        def train(mod, fwd, pairs, steps, val=None, patience=8):
+            torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed + 11); opt = torch.optim.Adam(mod.parameters(), lr=a.lr); hist = []
+            def vl():
+                mod.eval()
+                with torch.no_grad(): p = torch.cat([fwd(val[k:k + 2048])[0] for k in range(0, len(val), 2048)])
+                return float(((p - Y(val)) ** 2).mean())
+            best = (vl(), 0, {k: v.clone() for k, v in mod.state_dict().items()}) if val is not None else None; bad = 0
+            for s_ in range(1, steps + 1):
+                mod.train(); P = pairs[rng.integers(0, len(pairs), 64)]; (mn, lo, hi, _), y = fwd(P, full=True)
+                loss = safe_loss(mn, lo, hi, y); opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); opt.step()
+                if val is not None and s_ % 100 == 0:
+                    v_ = vl(); hist.append((s_, v_))
+                    if v_ < best[0]: best = (v_, s_, {k: v.clone() for k, v in mod.state_dict().items()}); bad = 0
+                    else:
+                        bad += 1
+                        if bad >= patience: break
+            if val is not None: mod.load_state_dict(best[2])
+            return best, hist
+        farx.build(task.train, allp, nfold=nf); torch.manual_seed(a.seed); m1 = mk(); f1 = fwd_of(m1)
+        best, hist = train(m1, f1, task.train, a.steps, val=task.val); best_step = best[1]; m1.eval()
+        with torch.no_grad():
+            vo = [f1(task.val[k:k + 2048], full=True)[0] for k in range(0, len(task.val), 2048)]
+        for j, nm_ in enumerate(['vpred', 'vqlo', 'vqhi']): np.save(os.path.join(out, f'{nm_}_{tag}.npy'), torch.cat([o[j] for o in vo]).numpy().astype(np.float32))
+        farx.build(trv, allp, nfold=nf); torch.manual_seed(a.seed); model = mk(); f2 = fwd_of(model)
+        train(model, f2, trv, best_step); model.eval()
+        with torch.no_grad():
+            to = [f2(task.test[k:k + 2048], full=True)[0] for k in range(0, len(task.test), 2048)]
+        np.save(os.path.join(out, f'qlo_{tag}.npy'), torch.cat([o[1] for o in to]).numpy().astype(np.float32)); np.save(os.path.join(out, f'qhi_{tag}.npy'), torch.cat([o[2] for o in to]).numpy().astype(np.float32))
+        for key in ('route', 'gate'): np.save(os.path.join(out, f'{key}_{tag}.npy'), torch.cat([o[3][key] for o in to]).numpy().astype(np.float32))
+        np.save(os.path.join(out, f'attn_{tag}.npy'), torch.cat([o[3]['attn'] for o in to]).numpy().astype(np.float32))
+        pf = lambda P, D0=None, Pred=None: f2(P, D0, Pred)[0]
+        info.update(best_step=best_step, best_val=best[0], n_params=n_params(model), anchor=a.anchor, lags=lags, abl=sorted(ab), hist=hist)
     elif a.model == 'LGBM':
         # trees cannot extrapolate a growing level, so every curve is expressed as a deviation from the mean of the last 7 days
         import lightgbm as lgb
@@ -307,5 +357,5 @@ def run(a):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364)
+    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364); ap.add_argument('--anchor', default='FARXG'); ap.add_argument('--abl', default='')
     run(ap.parse_args())
