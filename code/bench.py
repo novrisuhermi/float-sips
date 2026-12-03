@@ -6,10 +6,11 @@ from exp import Task
 from exp2 import set_split
 from post import dm_test, mcs
 RES = os.environ.get('FLOAT_RES', 'results'); TAB = os.environ.get('FLOAT_TABLES', 'tables')
-NETS = ['TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'iTransformer', 'DLinear', 'FLOATX']
-EXTRA = ['TiDE', 'CycleNet', 'SparseTSF', 'FLOAT', 'LGBM']
+NETS = ['TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'iTransformer', 'DLinear', 'CycleNet', 'FLOATX']
+EXTRA = ['TiDE', 'SparseTSF', 'FLOAT', 'LGBM']
 STAT = ['FARX', 'FARX14', 'FARXG']
-SETS = [('EJ', 2024, 'East Java 2024'), ('EJ', 2023, 'East Java 2023'), ('VIC', None, 'Victoria 2014'), ('ES', None, 'Spain 2018'), ('ECLp', None, 'ECL clients 2014')]
+SETS = [('EJ', 2024, 'East Java 2024'), ('EJ', 2023, 'East Java 2023'), ('VIC', None, 'Victoria 2014'), ('ES', None, 'Spain 2018'),
+        ('NSW', None, 'NSW 2014'), ('QLD', None, 'QLD 2014'), ('SA', None, 'SA 2014'), ('TAS', None, 'TAS 2014'), ('VICL', None, 'VIC-L 2014')]
 
 
 class Bench:
@@ -25,13 +26,14 @@ class Bench:
         eid = c['spec'][d] > 0; hol = (c['hol'][d] > 0) & ~eid; ram = (c['ram'][d] > 0) & ~eid & ~hol
         self.types = {k: v for k, v in {'regular': ~(eid | hol | ram), 'Ramadan': ram, 'holiday': hol, 'festival': eid}.items() if v.sum() > 0}
         self.panel = self.n > 1
+        Ytr = t.Z[0, :tr].numpy() * float(np.asarray(t.sd)[0]) + float(np.asarray(t.mu)[0]); self.scale = float(np.abs(Ytr[7:] - Ytr[:-7]).mean())   # weekly seasonal-naive MAE in sample
 
     def load(self, tag, kind='pred'):
         f = f'{self.dir}/{kind}_{tag}_s0.npy'; return np.load(f) if os.path.exists(f) else None
 
     def metrics(self, pz):
         p = pz * self.sd + self.mu; e = p - self.y; ae = np.abs(e)
-        out = dict(wape=float(ae.sum() / np.abs(self.y).sum() * 100), rmse=float(np.sqrt((e ** 2).mean())))
+        out = dict(wape=float(ae.sum() / np.abs(self.y).sum() * 100), rmse=float(np.sqrt((e ** 2).mean())), mase=float(ae.mean() / self.scale))
         if not self.panel:
             out['mape'] = float((ae / np.abs(self.y)).mean() * 100)
             ad = (ae / np.abs(self.y)).mean(1) * 100; out.update({k: float(ad[v].mean()) for k, v in self.types.items()})

@@ -1,0 +1,103 @@
+{
+ "sets": {
+  "East Java 2024": {
+   "anchor": 1.52,
+   "safe": 1.46,
+   "p_anchor": 0.003,
+   "best_network": "TimeXer",
+   "best_network_mape": 1.61,
+   "best_combination": "TimeMixer+FARXG",
+   "best_combination_mape": 1.4337408542633057
+  },
+  "East Java 2023": {
+   "anchor": 1.49,
+   "safe": 1.49,
+   "p_anchor": 1.0,
+   "best_network": "SegRNN",
+   "best_network_mape": 1.41,
+   "best_combination": "SegRNN+FARXG",
+   "best_combination_mape": 1.333221673965454
+  },
+  "Victoria 2014": {
+   "anchor": 4.17,
+   "safe": 4.17,
+   "p_anchor": 1.0,
+   "best_network": "DLinear",
+   "best_network_mape": 3.85,
+   "best_combination": "FLOATX+FARX",
+   "best_combination_mape": 3.715095043182373
+  },
+  "Spain 2018": {
+   "anchor": 5.21,
+   "safe": 5.18,
+   "p_anchor": 0.0,
+   "best_network": "iTransformer",
+   "best_network_mape": 5.01,
+   "best_combination": "iTransformer+FARX",
+   "best_combination_mape": 4.735487461090088
+  },
+  "NSW 2014": {
+   "anchor": 2.26,
+   "safe": 2.2,
+   "p_anchor": 0.218,
+   "best_network": "CycleNet",
+   "best_network_mape": 2.28,
+   "best_combination": "CycleNet+FARX14",
+   "best_combination_mape": 2.1648218631744385
+  },
+  "QLD 2014": {
+   "anchor": 1.94,
+   "safe": 1.91,
+   "p_anchor": 0.322,
+   "best_network": "SegRNN",
+   "best_network_mape": 2.01,
+   "best_combination": "SegRNN+FARXG",
+   "best_combination_mape": 1.8823918104171753
+  },
+  "SA 2014": {
+   "anchor": 4.91,
+   "safe": 4.73,
+   "p_anchor": 0.876,
+   "best_network": "SegRNN",
+   "best_network_mape": 5.14,
+   "best_combination": "SegRNN+FARXG",
+   "best_combination_mape": 4.773553371429443
+  },
+  "TAS 2014": {
+   "anchor": 2.77,
+   "safe": 2.76,
+   "p_anchor": 0.206,
+   "best_network": "TimeXer",
+   "best_network_mape": 2.76,
+   "best_combination": "TimeXer+FARXG",
+   "best_combination_mape": 2.704960584640503
+  },
+  "VIC-L 2014": {
+   "anchor": 3.18,
+   "safe": 3.16,
+   "p_anchor": 0.886,
+   "best_network": "CycleNet",
+   "best_network_mape": 3.18,
+   "best_combination": "CycleNet+FARX14",
+   "best_combination_mape": 2.953463315963745
+  }
+ },
+ "macros": {
+  "NSets": "9",
+  "NCombos": "57",
+  "NSig": "54",
+  "NPair": "54",
+  "GainMed": "8.5",
+  "NSys": "7",
+  "SAFErank": "2.00",
+  "BestRankModel": "SAFE",
+  "BestRank": "2.00",
+  "NSafeBetter": "2",
+  "NSafeKept": "2",
+  "NSafeWorse": "0",
+  "MinHolm": "0.141",
+  "RankSentence": "SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.513).",
+  "FriedmanText": "$<0.001$",
+  "NSafeBeatNet": "6"
+ }
+}

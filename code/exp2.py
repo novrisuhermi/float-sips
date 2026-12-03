@@ -182,9 +182,11 @@ def run(a):
     if a.test_year and a.test_year != 2024: set_split(task, a.test_year)
     sfx = f'_y{a.test_year}' if a.test_year and a.test_year != 2024 else ''
     out = os.path.join(RES, a.data + ('_p1' if not sfx else sfx)); os.makedirs(out, exist_ok=True)
-    tag = f"{a.model}{'-' + a.abl.replace(',', '-') if a.abl else ''}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    tag = f"{a.model}{'-' + a.abl.replace(',', '-') if a.abl else ''}{'-h' + str(a.hist_years) if a.hist_years else ''}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
     if a.annual:
         task.train = task.train[task.train[:, 1] >= a.L]
+    h0 = max(0, task.split[0] - 365 * a.hist_years) if a.hist_years else 0
+    if h0: task.train = task.train[task.train[:, 1] >= h0 + task.J]
     trv = np.concatenate([task.train, task.val]); sp = json.load(open(os.path.join(RES, f'sips_{a.data}{sfx}.json')))
     Y = lambda P: task.Z[torch.as_tensor(P[:, 0]), torch.as_tensor(P[:, 1])]
     model = None
@@ -201,7 +203,7 @@ def run(a):
         if extra:
             LH = aligned_lag(task); LG = torch.full_like(LH, a.L); cals, inter = spec_[a.model]
             Lmax = torch.maximum(LH, LG) if 'G' in cals and 'H' in cals else (LG if cals == 'G' else LH)
-        ok = (lambda P: P[(P[:, 1] - Lmax[P[:, 1]].numpy()) >= 0]) if extra else (lambda P: P)
+        ok = (lambda P: P[(P[:, 1] - Lmax[P[:, 1]].numpy()) >= h0]) if extra else (lambda P: P)
         def feats(P, D0=None, Pred=None):
             xl, _, ct, _ = task.float_batch(P, lags, D0, Pred)
             f = [(torch.einsum('bkm,mn->bkn', xl, B) / task.m).reshape(len(P), -1)] + ([calx(ct)] if a.model != 'FAR' else [])
@@ -227,7 +229,7 @@ def run(a):
         ab = set(a.abl.split(',')) if a.abl else set(); Lann = a.L if a.anchor == 'FARXG' else None
         lags = sp['lags'] + ([Lann] if Lann and 'noann' not in ab else []); w = np.array(sp['weights'] + ([min(sp['weights'])] if Lann and 'noann' not in ab else []))
         prior = torch.tensor(np.log(w / w.sum()), dtype=torch.float32); Lt = torch.tensor(lags)
-        if Lann: task.train = task.train[task.train[:, 1] >= Lann]
+        if Lann: task.train = task.train[task.train[:, 1] >= h0 + Lann]
         trv = np.concatenate([task.train, task.val]); allp = np.concatenate([task.train, task.val, task.test])
         farx = FARXSkip(task, sp['lags'], annual=Lann); farx.select(task.train, task.val); nf = 0 if 'nocf' in ab else 5
         mk = lambda: SAFE(task.m, use_moe='nomoe' not in ab, use_gate='nogate' not in ab, use_anchor_token='noatok' not in ab, use_attn='noattn' not in ab)
@@ -358,5 +360,5 @@ def run(a):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364); ap.add_argument('--anchor', default='FARXG'); ap.add_argument('--abl', default='')
+    ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364); ap.add_argument('--anchor', default='FARXG'); ap.add_argument('--abl', default=''); ap.add_argument('--hist_years', type=int, default=0)
     run(ap.parse_args())

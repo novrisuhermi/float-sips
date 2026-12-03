@@ -7,3 +7,15 @@
 - 2026-12-03 D5. Gate 2 rewritten as in PROTOCOL section 9 (Wilcoxon-Holm and MCS on >= 75% of sets) before any AEMO result.
 - Earlier (logged retrospectively): the gate penalty was changed after a test result had been seen (replaced by
   validation-based selection); the Hijri lag and the one-year-back token for networks were tested and rejected.
+- 2026-12-04 D6. Deviation found: PROTOCOL section 4 lists FARX / FARX14 / FARXG as anchor candidates, but the pilot implementation
+  of SAFE chooses between FARX and FARXG only. FARX14 as an anchor is to be implemented before the final stage; pilot tables
+  compare SAFE with the anchor it actually used.
+- 2026-12-04 D7. Pilot status of Gate 2 (five systems): (a) not met - FARXG has the best average rank, SAFE the second, and the
+  Wilcoxon-Holm tests cannot be significant with so few systems; (b) met - SAFE is never significantly worse than its anchor;
+  (c) open - ablations on a second system are missing.
+- 2026-12-04 D8. The manuscript text on SIPS-L was aligned with PROTOCOL sections 4-5: the 364-day curve is offered to the
+  validation gate on every set and SIPS-L is reported next to it (in South Australia the gate admits the curve although
+  SIPS-L finds no long-range lag in the daily aggregate).
+- 2026-12-04 D9. Pilot status of Gate 2 with all nine sets (seven systems): (a) partly met - SAFE shares the best average rank
+  with FARXG and has the lowest mean MASE; it is not significantly worse than any competitor, but the model confidence
+  set including SAFE has not been computed; (b) met; (c) open. The pilot uses one seed and default configurations.

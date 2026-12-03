@@ -16,7 +16,7 @@ def _dict_from(src, name):
     return {int(k): v for k, v in re.findall(r"(\d{4}):\s*'(\d{4}-\d{2}-\d{2})'", src[i:j])}
 
 
-# Eid al-Fitr (first day, Indonesian government calendar) and Ramadan (start, end exclusive)
+# Eid al-Fitr (first day, Indonesian government calendar) and the start of Ramadan
 EID = {2020: '2020-05-24', 2021: '2021-05-13', 2022: '2022-05-02', 2023: '2023-04-22', 2024: '2024-04-10', 2025: '2025-03-31'}
 RAMADAN = {2020: '2020-04-24', 2021: '2021-04-13', 2022: '2022-04-03', 2023: '2023-03-23', 2024: '2024-03-12', 2025: '2025-03-01'}
 
@@ -112,7 +112,22 @@ def load_es():
     return dict(name='ES', Y=Y, dates=dates, cal=cal, m=24, split=(tr, va, len(dates) - tr - va))
 
 
-LOADERS = dict(EJ=load_ej, VIC=load_vic, ECL=load_ecl, ECLp=load_eclp, ES=load_es)
+def load_aemo(state, name):
+    """AEMO half-hourly demand (NEM time, 48 periods a day) from the tsibbledata repository, 2007-2014."""
+    dm = pd.read_csv(os.path.join(DATA, 'aemo', f'{state}_demand.csv'))
+    dm['date'] = pd.Timestamp('1899-12-30') + pd.to_timedelta(dm['Date'].astype(int), unit='D')
+    dm['y'] = dm['OperationalLessIndustrial'] + dm['Industrial']
+    g = dm.pivot_table(index='date', columns='Period', values='y', aggfunc='mean').reindex(columns=range(1, 49))
+    g = g.reindex(pd.date_range('2007-01-01', '2014-12-31')).interpolate(axis=1, limit_direction='both').interpolate(axis=0, limit_direction='both')
+    dates = pd.DatetimeIndex(g.index); Y = g.values[None].astype(np.float32)
+    hd = pd.to_datetime(pd.read_csv(os.path.join(DATA, 'aemo', f'{state}_holidays.txt'), header=None)[0], dayfirst=True)
+    hol = np.isin(dates.values.astype('datetime64[D]'), hd.values.astype('datetime64[D]')).astype(np.int64)
+    tr = int(np.searchsorted(dates, pd.Timestamp('2013-01-01'))); va = int(np.searchsorted(dates, pd.Timestamp('2014-01-01'))) - tr
+    return dict(name=name, Y=Y, dates=dates, cal=_calendar(dates, hol, _xmas(dates)), m=48, split=(tr, va, len(dates) - tr - va))
+
+
+LOADERS = dict(EJ=load_ej, VIC=load_vic, ECL=load_ecl, ECLp=load_eclp, ES=load_es, NSW=lambda: load_aemo('NSW', 'NSW'), QLD=lambda: load_aemo('QLD', 'QLD'),
+               SA=lambda: load_aemo('SA', 'SA'), TAS=lambda: load_aemo('TAS', 'TAS'), VICL=lambda: load_aemo('VIC', 'VICL'))
 
 
 def load(name, cache=True):
