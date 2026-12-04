@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/assets/framework.png" width="100%" alt="framework"></p>
 
 <h1 align="center">FLOAT · SIPS · SAFE</h1>
-<p align="center"><b>Statistically anchored functional neural networks for forecasting multi-seasonal functional data</b><br>
+<p align="center"><b>SAFE: Statistically Anchored Functional Experts — functional neural networks for forecasting multi-seasonal functional data</b><br>
 lag screening with false-discovery control · functional autoregression with calendar functions · anchored neural correction · a fair, pre-registered benchmark</p>
 
 <p align="center">
@@ -25,7 +25,7 @@ lag screening with false-discovery control · functional autoregression with cal
 
 > **Status: pilot stage** — one seed and default configurations for the networks. Gate 2 of the protocol is not met yet (see [`DECISIONS.md`](DECISIONS.md)); the final stage prescribes five seeds, equal tuning budgets and all networks on all sets.
 
-## 🧠 SAFE — Statistically Anchored Functional Experts
+## 🧠 SAFE: Statistically Anchored Functional Experts
 
 <p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
 <p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained East Java model. Curves are illustrative; model internals are real.</sub></p>
