@@ -74,7 +74,7 @@ M.update(NSets=str(len(labs)), NCombos=str(len(allc)), NSig=str(sum(c['p_net'] <
 info = json.load(open(f'{RES}/QLD_p1/info_SAFE_s0.json')); M['SAFEparams'] = f"{info['n_params']:,}".replace(',', '{,}'); M['SAFEstep'] = str(info['best_step'])
 open('numbers.tex', 'w').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M.items()))
 # ---------- single-model table (SAFE added)
-models = ['FARX', 'FARX14', 'FARXG', 'SAFE*', 'FLOATX', 'FLOAT', 'TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'iTransformer', 'DLinear', 'TiDE', 'CycleNet', 'LGBM', 'SeasonalNaive']
+models = ['FARX', 'FARX14', 'FARXG', 'SAFE*', 'TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet', 'SeasonalNaive']
 nm = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'LGBM': 'LightGBM', 'SeasonalNaive': 'Seasonal naive', 'SAFE*': r'\textbf{SAFE} (ours)'}
 L = [r'\begin{table*}[t]\centering\caption{Day-ahead MAPE (\%). Best in bold, second underlined; -- not run. $^\dagger$Test series in the pretraining corpus (Section~\ref{sec:tsfm}); not ranked.}\label{tab:single}', r'\setlength{\tabcolsep}{3pt}\footnotesize', r'\begin{tabular}{l' + 'c' * len(labs) + '}', r'\toprule', 'Model & ' + ' & '.join(short[l] for l in labs) + r' \\', r'\midrule']
 def score(lab, mo):
@@ -149,16 +149,20 @@ L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_cost.tex', 'w
 # ---------- interpretation figure
 d = b.dir; at = np.load(f'{d}/attn_SAFE_s0.npy').mean(-1); ro = np.load(f'{d}/route_SAFE_s0.npy'); ga = np.load(f'{d}/gate_SAFE_s0.npy')
 _sp = json.load(open(f'{RES}/sips_QLD.json'))['lags']; toks = (['anchor'] + [f'd-{l}' for l in _sp] + ['d-364'])[:at.shape[1]]; ty = b.types
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.0), dpi=200); cols = {'regular': '#64748b', 'Ramadan': '#0f766e', 'holiday': '#b45309', 'festival': '#be123c'}
-w_ = 0.8 / len(ty); LB = {'festival': 'Christmas window', 'holiday': 'public holiday', 'regular': 'regular day'}
+plt.rcParams.update({'font.family': 'serif', 'font.serif': ['Liberation Serif', 'DejaVu Serif'], 'mathtext.fontset': 'stix', 'pdf.fonttype': 42, 'axes.unicode_minus': True})
+fig, ax = plt.subplots(1, 3, figsize=(3.5, 1.62), gridspec_kw=dict(width_ratios=[1.35, 1.0, 1.15], wspace=0.42, left=0.075, right=0.995, top=0.80, bottom=0.21))
+cols = {'regular': '#64748b', 'holiday': '#b45309', 'festival': '#be123c'}; LB = {'festival': 'Christmas window', 'holiday': 'public holiday', 'regular': 'regular day'}
+ty = {k: v for k, v in b.types.items() if k in cols}; w_ = 0.8 / len(ty)
 for i, (k, v) in enumerate(ty.items()):
-    ax[0].bar(np.arange(len(toks)) + i * w_, at[v].mean(0), w_, color=cols[k], label=LB.get(k, k)); ax[1].bar(np.arange(ro.shape[1]) + i * w_, ro[v].mean(0), w_, color=cols[k], label=LB.get(k, k))
-    ax[2].plot(np.arange(ga.shape[1]) / 2, ga[v].mean(0), color=cols[k], lw=1.4, label=LB.get(k, k))
-ax[0].set_xticks(np.arange(len(toks)) + 0.4 - w_ / 2); ax[0].set_xticklabels(toks, fontsize=7); ax[0].set_ylabel('attention'); ax[0].set_title('Attention over tokens', fontsize=9, loc='left')
-ax[1].set_xticks(np.arange(ro.shape[1]) + 0.4 - w_ / 2); ax[1].set_xticklabels([f'expert {e + 1}' for e in range(ro.shape[1])], fontsize=7); ax[1].set_ylabel('routing weight'); ax[1].set_title('Calendar routing', fontsize=9, loc='left')
-ax[2].set_xlabel('hour of day'); ax[2].set_ylabel('gate g(t, c)'); ax[2].set_title('Correction gate', fontsize=9, loc='left'); ax[2].legend(fontsize=6.5, frameon=False)
-for a in ax: [s.set_visible(False) for s in (a.spines['top'], a.spines['right'])]; a.tick_params(labelsize=7)
-fig.tight_layout(); fig.savefig('fig_interp.png', facecolor='white'); fig.savefig('/home/claude/repo/docs/assets/safe_interpretation.png', facecolor='white')
+    ax[0].bar(np.arange(len(toks)) + i * w_, at[v].mean(0), w_, color=cols[k], label=LB[k])
+    ax[1].bar(np.arange(ro.shape[1]) + i * w_, ro[v].mean(0), w_, color=cols[k])
+    ax[2].plot(np.arange(ga.shape[1]) / 2, ga[v].mean(0), color=cols[k], lw=1.0)
+ax[0].set_xticks(np.arange(len(toks)) + 0.4 - w_ / 2); ax[0].set_xticklabels([t_ if t_ == 'anchor' else '$d{-}' + t_[2:] + '$' for t_ in toks], fontsize=5.2, rotation=45, ha='right', rotation_mode='anchor'); ax[0].set_title('attention', fontsize=6.3, loc='left', pad=2)
+ax[1].set_xticks(np.arange(ro.shape[1]) + 0.4 - w_ / 2); ax[1].set_xticklabels([str(e + 1) for e in range(ro.shape[1])]); ax[1].set_xlabel('expert', fontsize=5.7, labelpad=1); ax[1].set_title('routing', fontsize=6.3, loc='left', pad=2)
+ax[2].set_xticks([0, 6, 12, 18, 24]); ax[2].set_xlabel('hour of day', fontsize=5.7, labelpad=1); ax[2].set_title('gate', fontsize=6.3, loc='left', pad=2)
+for a in ax: [s.set_visible(False) for s in (a.spines['top'], a.spines['right'])]; a.tick_params(labelsize=5.3, length=1.5, pad=1)
+fig.legend(loc='upper center', ncol=3, fontsize=5.7, frameon=False, bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=1.4)
+fig.savefig('fig_interp.pdf'); fig.savefig('/home/claude/repo/docs/assets/safe_interpretation.png', dpi=220, facecolor='white')
 print(json.dumps({k: v for k, v in M.items()}, indent=0)[:1500])
 # keep every single-column table within the column width
 import glob as _g
@@ -260,13 +264,13 @@ for name, Y, lab, sh_, key in SETS:
 L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_by.tex', 'w').write('\n'.join(L))
 
 # ---------- figure: scaled errors by test set and average ranks over systems
-plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'pdf.fonttype': 42})
+plt.rcParams.update({'font.family': 'serif', 'font.serif': ['Liberation Serif', 'DejaVu Serif'], 'mathtext.fontset': 'stix', 'pdf.fonttype': 42, 'axes.unicode_minus': True})
 ordm = sorted(CM, key=lambda k_: rs[k_]); Mx = np.array([[mase[l][mo] for l in alls] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
-figr, axr = plt.subplots(1, 1, figsize=(3.5, 2.5), gridspec_kw=dict(left=0.27, right=0.99, top=0.92, bottom=0.03))
+figr, axr = plt.subplots(1, 1, figsize=(3.5, 2.3), gridspec_kw=dict(left=0.27, right=0.99, top=0.92, bottom=0.03))
 ordm = sorted(CM, key=lambda k_: np.mean([mase[l][k_] for l in alls])); Mx = np.array([[mase[l][mo] for l in alls] + [np.mean([mase[l][mo] for l in alls])] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
 axr.imshow(np.clip(rel, 1, 1.25), cmap='YlOrRd', aspect='auto', vmin=1, vmax=1.25)
 for i_ in range(len(ordm)):
-    for j_ in range(Mx.shape[1]): axr.text(j_, i_, f'{Mx[i_, j_]:.2f}' if Mx[i_, j_] >= 1 else f'{Mx[i_, j_]:.3f}'[1:], ha='center', va='center', fontsize=5.4, color='k' if rel[i_, j_] < 1.2 else 'w', fontweight='bold' if rel[i_, j_] == 1 else 'normal')
+    for j_ in range(Mx.shape[1]): axr.text(j_, i_, f'{Mx[i_, j_]:.2f}' if Mx[i_, j_] >= 1 else f'{Mx[i_, j_]:.3f}', ha='center', va='center', fontsize=5.4, color='k' if rel[i_, j_] < 1.2 else 'w', fontweight='bold' if rel[i_, j_] == 1 else 'normal')
 axr.axvline(len(alls) - 0.5, color='white', lw=2.5)
 lab2 = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive'}
 axr.set_xticks(range(len(alls) + 1)); axr.set_xticklabels([short[l] for l in alls] + ['Mean'], fontsize=5.8); axr.xaxis.tick_top(); axr.set_yticks(range(len(ordm))); axr.set_yticklabels([lab2.get(mo, mo) for mo in ordm], fontsize=5.8)
@@ -291,7 +295,7 @@ ci = {mo: json.load(open(f'{RES}/QLD_p1/info_{mo}_s0.json')) for mo in ['SAFE', 
 nt = [ci[k]['time'] for k in ci if k != 'SAFE']; npar = [ci[k]['n_params'] for k in ci if k != 'SAFE']
 fmtn = lambda v: f"{int(v):,}".replace(',', '{,}')
 cost = f"On Queensland the anchor is a ridge solve of under a second; SAFE has {fmtn(ci['SAFE']['n_params'])} parameters and needs {ci['SAFE']['time']:.0f}~s for both training stages and all forecasts on one processor core, against {min(nt):.0f}--{max(nt):.0f}~s and {fmtn(min(npar))}--{fmtn(max(npar))} parameters for the networks."
-bys = f"the SIPS lag set is unchanged on {nbysame} of {len(labs)} sets, and {nlk} of the {nl} SIPS-L discoveries remain."
+bys = f"the SIPS lag set is unchanged on {nbysame} of {len(labs)} systems, and {nlk} of the {nl} SIPS-L discoveries remain."
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SensSentence=sens, CostSentence=cost, BYSentence=bys).items()))
 
 # ---------- history length: the same AEMO series with six or two training years
@@ -305,7 +309,7 @@ for lab, k2, nm_ in [('NSW 2014', 'NSW2y', 'NSW'), ('QLD 2014', 'QLD2y', 'QLD'),
     up2 = json.load(open(f'{dir2}/info_SAFE_s0.json'))['best_step']
     gg6, gg2 = 100 * (1 - s6_ / a6), 100 * (1 - s2_ / a2); g6.append(gg6); g2.append(gg2); kept6 += up6 > 0; kept2 += up2 > 0
     rows_.append(f"{nm_} & {up6} & {up2} & {gg6:.2f} & {gg2:.2f} \\\\".replace("& -", "& $-$"))
-L = [r'\begin{table}[t]\centering\caption{History length}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{4pt}', r'\begin{tabular}{lcccc}', r'\toprule', r'& \multicolumn{2}{c}{Update} & \multicolumn{2}{c}{Gain (\%)} \\', r'\cmidrule(lr){2-3}\cmidrule(lr){4-5}', r'Set & 6 years & 2 years & 6 years & 2 years \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize Same AEMO series with six (2007--2012) or two (2011--2012) training years. Update: training update selected on validation (0: SAFE equals its anchor). Gain: MAPE reduction of SAFE over its anchor.}', r'\end{table}']
+L = [r'\begin{table}[t]\centering\caption{History length}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{4pt}', r'\begin{tabular}{lcccc}', r'\toprule', r'& \multicolumn{2}{c}{Update} & \multicolumn{2}{c}{Gain (\%)} \\', r'\cmidrule(lr){2-3}\cmidrule(lr){4-5}', r'Set & 6 years & 2 years & 6 years & 2 years \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize\raggedright Same AEMO series with six (2007--2012) or two (2011--2012) training years. Update: training update selected on validation (0: SAFE equals its anchor). Gain: MAPE reduction of SAFE over its anchor.}', r'\end{table}']
 open('tab_short.tex', 'w').write('\n'.join(L))
 if g2: open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(HKeptSix=str(kept6), HKeptTwo=str(kept2), HNsys=str(len(g2)), HGainSix=f'{np.mean(g6):.2f}', HGainTwo=f'{np.mean(g2):.2f}'.replace('-', '$-$'), HNegTwo=str(sum(g < 0 for g in g2))).items()))
 print('HISTORY', rows_, kept6, kept2, np.mean(g6) if g6 else None, np.mean(g2) if g2 else None)
@@ -398,6 +402,6 @@ for fn_, (cap_, note_) in CAPN.items():
     if k_ < 0 or e_ < 0: print('caption not found', fn_); continue
     s_ = s_[:k_] + '\\caption{' + cap_ + s_[e_:]
     env_ = 'table*' if '\\begin{table*}' in s_ else 'table'; wd_ = '\\textwidth' if env_ == 'table*' else '\\columnwidth'
-    s_ = s_.replace('\\end{' + env_ + '}', '\\par\\vspace{2pt}\\parbox{' + wd_ + '}{\\scriptsize ' + note_ + '}\n\\end{' + env_ + '}')
+    s_ = s_.replace('\\end{' + env_ + '}', '\\par\\vspace{2pt}\\parbox{' + wd_ + '}{\\scriptsize\\raggedright ' + note_ + '}\n\\end{' + env_ + '}')
     if fn_ == 'tab_rank.tex': s_ = s_.replace('Model & MASE & Rank & MCS & Beaten & $p$ & $p_{\\rm Holm}$', 'Model & MASE & Rank & In MCS & Sig.\\ inferior & $p$ & $p_{\\rm Holm}$')
     open(fn_, 'w').write(s_)
