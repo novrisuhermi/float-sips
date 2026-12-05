@@ -96,9 +96,6 @@ for line_ in open(f'{RES}/tsfm_results.jsonl'):
         d_ = json.loads(line_)
         if 'error' not in d_: TSF.setdefault(d_['model'], {})[d_['system']] = d_
 LABSYS = {'NSW 2014': 'NSW', 'QLD 2014': 'QLD', 'SA 2014': 'SA', 'TAS 2014': 'TAS', 'VIC-L 2014': 'VICL', 'Spain 2018': 'ES'}
-L.append(r'\midrule')
-for tm, tn in [('Chronos2', r'Chronos-2$^\dagger$'), ('TimesFM25', r'TimesFM 2.5$^\dagger$')]:
-    L.append(tn + ' & ' + ' & '.join((num(TSF[tm][LABSYS[l]]['mape']) if tm in TSF and LABSYS.get(l) in TSF[tm] else '--') for l in labs) + r' \\')
 L += [r'\bottomrule', r'\end{tabular}', r'\end{table*}']; open('tab_single.tex', 'w').write('\n'.join(L))
 # ---------- combination table
 L = [r'\begin{table}[t]\centering\caption{Equal-weight combination of the screened expert with each network.}\label{tab:comb}', r'\setlength{\tabcolsep}{2.2pt}\footnotesize',
@@ -150,16 +147,16 @@ L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_cost.tex', 'w
 d = b.dir; at = np.load(f'{d}/attn_SAFE_s0.npy').mean(-1); ro = np.load(f'{d}/route_SAFE_s0.npy'); ga = np.load(f'{d}/gate_SAFE_s0.npy')
 _sp = json.load(open(f'{RES}/sips_QLD.json'))['lags']; toks = (['anchor'] + [f'd-{l}' for l in _sp] + ['d-364'])[:at.shape[1]]; ty = b.types
 plt.rcParams.update({'font.family': 'serif', 'font.serif': ['Liberation Serif', 'DejaVu Serif'], 'mathtext.fontset': 'stix', 'pdf.fonttype': 42, 'axes.unicode_minus': True})
-fig, ax = plt.subplots(1, 3, figsize=(3.5, 1.62), gridspec_kw=dict(width_ratios=[1.35, 1.0, 1.15], wspace=0.42, left=0.075, right=0.995, top=0.80, bottom=0.21))
+fig, ax = plt.subplots(1, 3, figsize=(3.5, 1.75), gridspec_kw=dict(width_ratios=[1.35, 1.0, 1.15], wspace=0.62, left=0.095, right=0.995, top=0.79, bottom=0.21))
 cols = {'regular': '#64748b', 'holiday': '#b45309', 'festival': '#be123c'}; LB = {'festival': 'Christmas window', 'holiday': 'public holiday', 'regular': 'regular day'}
 ty = {k: v for k, v in b.types.items() if k in cols}; w_ = 0.8 / len(ty)
 for i, (k, v) in enumerate(ty.items()):
     ax[0].bar(np.arange(len(toks)) + i * w_, at[v].mean(0), w_, color=cols[k], label=LB[k])
     ax[1].bar(np.arange(ro.shape[1]) + i * w_, ro[v].mean(0), w_, color=cols[k])
     ax[2].plot(np.arange(ga.shape[1]) / 2, ga[v].mean(0), color=cols[k], lw=1.0)
-ax[0].set_xticks(np.arange(len(toks)) + 0.4 - w_ / 2); ax[0].set_xticklabels([t_ if t_ == 'anchor' else '$d{-}' + t_[2:] + '$' for t_ in toks], fontsize=5.2, rotation=45, ha='right', rotation_mode='anchor'); ax[0].set_title('attention', fontsize=6.3, loc='left', pad=2)
-ax[1].set_xticks(np.arange(ro.shape[1]) + 0.4 - w_ / 2); ax[1].set_xticklabels([str(e + 1) for e in range(ro.shape[1])]); ax[1].set_xlabel('expert', fontsize=5.7, labelpad=1); ax[1].set_title('routing', fontsize=6.3, loc='left', pad=2)
-ax[2].set_xticks([0, 6, 12, 18, 24]); ax[2].set_xlabel('hour of day', fontsize=5.7, labelpad=1); ax[2].set_title('gate', fontsize=6.3, loc='left', pad=2)
+ax[0].set_xticks(np.arange(len(toks)) + 0.4 - w_ / 2); ax[0].set_xticklabels([t_ if t_ == 'anchor' else '$d{-}' + t_[2:] + '$' for t_ in toks], fontsize=5.2, rotation=45, ha='right', rotation_mode='anchor'); ax[0].set_title('(a) tokens', fontsize=6.3, loc='left', pad=2); ax[0].set_ylabel('mean attention weight', fontsize=5.7, labelpad=1.5)
+ax[1].set_xticks(np.arange(ro.shape[1]) + 0.4 - w_ / 2); ax[1].set_xticklabels([str(e + 1) for e in range(ro.shape[1])]); ax[1].set_xlabel('expert', fontsize=5.7, labelpad=1); ax[1].set_title('(b) experts', fontsize=6.3, loc='left', pad=2); ax[1].set_ylabel('mean routing weight', fontsize=5.7, labelpad=1.5)
+ax[2].set_xticks([0, 6, 12, 18, 24]); ax[2].set_xlabel('hour of day', fontsize=5.7, labelpad=1); ax[2].set_title('(c) gate over the day', fontsize=6.3, loc='left', pad=2); ax[2].set_ylabel('mean gate value $g(t,c)$', fontsize=5.7, labelpad=1.5)
 for a in ax: [s.set_visible(False) for s in (a.spines['top'], a.spines['right'])]; a.tick_params(labelsize=5.3, length=1.5, pad=1)
 fig.legend(loc='upper center', ncol=3, fontsize=5.7, frameon=False, bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=1.4)
 fig.savefig('fig_interp.pdf'); fig.savefig('/home/claude/repo/docs/assets/safe_interpretation.png', dpi=220, facecolor='white')
@@ -388,7 +385,7 @@ M3 = dict(HolAnc=f'{hm[0]:.2f}', HolNet=f'{hm[1]:.2f}', HolSAFE=f'{hm[2]:.2f}', 
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M3.items())); print('POS', M3)
 
 # ---------- short captions with notes under the tables
-CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'FARX, FARX14, FARXG and SAFE are introduced in this paper. Bold: best; underlined: second. $^\\dagger$Test series in the pretraining corpus (Section~\\ref{sec:tsfm}); not ranked.'),
+CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'FARX, FARX14, FARXG and SAFE are introduced in this paper. Bold: best; underlined: second.'),
         'tab_rank.tex': ('Summary over the six systems', 'MASE: mean over systems. Rank: average rank. In MCS: systems (of six) on which the model is in the 10\\% model confidence set. Sig.\\ inferior: systems on which another model is significantly more accurate (DM test, 5\\%). $p$, $p_{\\rm Holm}$: Wilcoxon signed-rank test of SAFE against the model, raw and Holm-adjusted.'),
         'tab_comb.tex': ('Combining the screened expert with a network', 'Net$\\oplus$expert: equal-weight average of the best network and the expert. Gain: median MAPE reduction of the networks; Sig.: networks improved significantly (DM test, 5\\%).'),
         'tab_days.tex': ('MAPE (\\%) on rare days', 'Net: best network of the system. Christmas window: the 15 days around Christmas and New Year. Bold: lowest.'),

@@ -50,3 +50,6 @@
   include update 0, where SAFE equals its anchor); the guarantee of Proposition 6 is called non-inferiority. The
   history-length analysis now uses the same five AEMO series with two training years (2011-2012; keys NSW2y, QLD2y, SA2y,
   TAS2y, VICL2y in code/data.py) instead of the separate vic_elec data. Fig. 3 shows the MASE matrix only.
+- 2026-12-06 D16. Time-series foundation models are excluded from the manuscript entirely: their pretraining corpora
+  contain the public test series (D14), so their errors are not comparable. The evidence stays in this log and in
+  results/tsfm_results.jsonl in case a reviewer asks.
