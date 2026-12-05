@@ -76,7 +76,7 @@ open('numbers.tex', 'w').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, 
 # ---------- single-model table (SAFE added)
 models = ['FARX', 'FARX14', 'FARXG', 'SAFE*', 'FLOATX', 'FLOAT', 'TimeXer', 'TimeMixer', 'SegRNN', 'PatchTST', 'iTransformer', 'DLinear', 'TiDE', 'CycleNet', 'LGBM', 'SeasonalNaive']
 nm = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'LGBM': 'LightGBM', 'SeasonalNaive': 'Seasonal naive', 'SAFE*': r'\textbf{SAFE} (ours)'}
-L = [r'\begin{table*}[t]\centering\caption{Day-ahead MAPE (\%) of single models. Best per column in bold, second underlined; -- not run. SAFE averages the available seeds. $^\dagger$Zero-shot foundation models whose pretraining corpus contains the test series (Section~\ref{sec:tsfm}); not marked and not tested.}\label{tab:single}', r'\setlength{\tabcolsep}{3pt}\footnotesize', r'\begin{tabular}{l' + 'c' * len(labs) + '}', r'\toprule', 'Model & ' + ' & '.join(short[l] for l in labs) + r' \\', r'\midrule']
+L = [r'\begin{table*}[t]\centering\caption{Day-ahead MAPE (\%). Best in bold, second underlined; -- not run. $^\dagger$Test series in the pretraining corpus (Section~\ref{sec:tsfm}); not ranked.}\label{tab:single}', r'\setlength{\tabcolsep}{3pt}\footnotesize', r'\begin{tabular}{l' + 'c' * len(labs) + '}', r'\toprule', 'Model & ' + ' & '.join(short[l] for l in labs) + r' \\', r'\midrule']
 def score(lab, mo):
     if mo == 'SAFE*': return R[lab]['safe']['score'] if 'safe' in R[lab] else None
     return S[lab]['rows'][mo]['score'] if mo in S[lab]['rows'] else None
@@ -101,7 +101,7 @@ for tm, tn in [('Chronos2', r'Chronos-2$^\dagger$'), ('TimesFM25', r'TimesFM 2.5
     L.append(tn + ' & ' + ' & '.join((num(TSF[tm][LABSYS[l]]['mape']) if tm in TSF and LABSYS.get(l) in TSF[tm] else '--') for l in labs) + r' \\')
 L += [r'\bottomrule', r'\end{tabular}', r'\end{table*}']; open('tab_single.tex', 'w').write('\n'.join(L))
 # ---------- combination table
-L = [r'\begin{table}[t]\centering\caption{Combination (equal weights). Expert: screened functional expert chosen on validation. Gain: median relative error reduction of the networks; significance: Diebold--Mariano at 5\%.}\label{tab:comb}', r'\setlength{\tabcolsep}{2.2pt}\footnotesize',
+L = [r'\begin{table}[t]\centering\caption{Equal-weight combination of the screened expert with each network.}\label{tab:comb}', r'\setlength{\tabcolsep}{2.2pt}\footnotesize',
      r'\begin{tabular}{lcccccc}', r'\toprule', r'Set & Expert & Best net & Net$\oplus$expert & Gain & Sig. & SAFE$\oplus$net \\', r'\midrule']
 for lab in labs:
     r = S[lab]; cs = [(X, c) for X, c in r['combos'].items()]; bc = min(cs, key=lambda xc: xc[1]['avg']['score'])
@@ -119,20 +119,20 @@ for lab in ['QLD 2014']:
     L.append(r'\midrule')
 L = L[:-1] + [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_days.tex', 'w').write('\n'.join(L))
 # ---------- horizons (mean MAPE over 1-7 days ahead, recursive)
-L = [r'\begin{table}[t]\centering\caption{Recursive forecasts: mean MAPE (\%) over horizons of 1--7 days.}\label{tab:horizon}', r'\setlength{\tabcolsep}{3pt}\footnotesize', r'\begin{tabular}{lcccc}', r'\toprule', r'Set & Expert & Best net & Net$\oplus$expert & SAFE \\', r'\midrule']
+L = [r'\begin{table}[t]\centering\caption{Mean MAPE (\%) of recursive forecasts one to seven days ahead.}\label{tab:horizon}', r'\setlength{\tabcolsep}{3pt}\footnotesize', r'\begin{tabular}{lcccc}', r'\toprule', r'Set & Expert & Best net & Net$\oplus$expert & SAFE \\', r'\midrule']
 for lab in labs:
     d = R[lab]; f = lambda h: num(h.mean()) if h is not None else '--'
     L.append(f"{short[lab]} & {f(d.get('h_E'))} & {f(d.get('h_N'))} & {f(d.get('h_C'))} & {f(d.get('h_safe'))} \\\\")
 L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_horizon.tex', 'w').write('\n'.join(L))
 # ---------- prediction intervals
-L = [r'\begin{table}[t]\centering\caption{Central 80\% prediction intervals: empirical coverage (\%) and mean relative width (\% of load).}\label{tab:pi}', r'\setlength{\tabcolsep}{2.4pt}\footnotesize', r'\begin{tabular}{lcccccc}', r'\toprule', r'& \multicolumn{2}{c}{Expert $\pm$ validation quantiles} & \multicolumn{2}{c}{SAFE heads} & \multicolumn{2}{c}{SAFE conformal} \\', r'Set & Cov. & Width & Cov. & Width & Cov. & Width \\', r'\midrule']
+L = [r'\begin{table}[t]\centering\caption{Central 80\% prediction intervals: coverage and mean width (\%).}\label{tab:pi}', r'\setlength{\tabcolsep}{2.4pt}\footnotesize', r'\begin{tabular}{lcccccc}', r'\toprule', r'& \multicolumn{2}{c}{Expert $\pm$ validation quantiles} & \multicolumn{2}{c}{SAFE heads} & \multicolumn{2}{c}{SAFE conformal} \\', r'Set & Cov. & Width & Cov. & Width & Cov. & Width \\', r'\midrule']
 for lab in labs:
     d = R[lab]
     if 'pi_raw' in d: L.append(f"{short[lab]} & {num(d['pi_exp'][0], 1)} & {num(d['pi_exp'][1])} & {num(d['pi_raw'][0], 1)} & {num(d['pi_raw'][1])} & {num(d['pi_conf'][0], 1)} & {num(d['pi_conf'][1])} \\\\")
 L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_pi.tex', 'w').write('\n'.join(L))
 # ---------- ablations (East Java 2024)
 b = R['QLD 2014']['b']; ab = [('SAFE', 'full model'), ('SAFE-nomoe', 'one correction head (no MoE)'), ('SAFE-nogate', 'no correction gate'), ('SAFE-noattn', 'no lag attention (SIPS prior)'), ('SAFE-noatok', 'no anchor token'), ('SAFE-nocf', 'in-sample anchor (no cross-fitting)'), ('SAFE-noann', 'no annual lag token')]
-L = [r'\begin{table}[t]\centering\caption{Ablation of SAFE on East Java 2024 (seed 0): MAPE (\%), selected number of updates.}\label{tab:abl}', r'\setlength{\tabcolsep}{2.4pt}\footnotesize', r'\begin{tabular}{lccccc}', r'\toprule', r'Variant & All & Regular & Holiday & Festival & Updates \\', r'\midrule']
+L = [r'\begin{table}[t]\centering\caption{Ablation of SAFE (seed 0): MAPE (\%) and selected update (0: anchor kept).}\label{tab:abl}', r'\setlength{\tabcolsep}{2.4pt}\footnotesize', r'\begin{tabular}{lccccc}', r'\toprule', r'Variant & All & Regular & Holiday & Festival & Updates \\', r'\midrule']
 for tag, lab_ in ab:
     p = b.load(tag)
     if p is None: continue
@@ -194,7 +194,7 @@ for mo in CM[1:]:
 order_ = sorted(pw, key=pw.get); adj = {}; run_ = 0.0
 for i_, mo in enumerate(order_): run_ = max(run_, min(1.0, pw[mo] * (len(order_) - i_))); adj[mo] = run_
 nmx = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive', 'SAFE': r'\textbf{SAFE}'}
-L = [r'\begin{table}[t]\centering\caption{Across systems: mean MASE, average rank and Wilcoxon signed-rank tests of SAFE against each model over the six systems (raw and Holm-adjusted p-values).}\label{tab:rank}',
+L = [r'\begin{table}[t]\centering\caption{Summary over the six systems. MCS: systems in the 10\% model confidence set; Beaten: systems where another model is significantly better (DM, 5\%); $p$: Wilcoxon test of SAFE.}\label{tab:rank}',
      r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lcccc}', r'\toprule', r'Model & MASE & Rank & $p$ & $p_{\rm Holm}$ \\', r'\midrule']
 for mo in sorted(CM, key=lambda k: rs[k]):
     L.append(f"{nmx.get(mo, mo)} & {np.mean([mase[l][mo] for l in alls]):.3f} & {rs[mo]:.2f} & " + ('--' if mo == 'SAFE' else f"{pw[mo]:.3f}") + ' & ' + ('--' if mo == 'SAFE' else f"{adj[mo]:.3f}") + r' \\\\')
@@ -228,7 +228,7 @@ extra.update(RankSentence=sent + '.', FriedmanText=('$<0.001$' if fr < 0.001 els
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in extra.items()))
 # screening table for all sets
 Lg = json.load(open(f'{RES}/sips_long.json'))
-L = [r'\begin{table}[t]\centering\caption{Structure discovered on the training years: SIPS lags, SIPS-L discoveries (days) and the anchor chosen on validation.}\label{tab:screen}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{llll}', r'\toprule', r'Set & SIPS lags & SIPS-L & Anchor \\', r'\midrule']
+L = [r'\begin{table}[t]\centering\caption{Lags selected by SIPS and SIPS-L, and the anchor chosen on validation.}\label{tab:screen}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{llll}', r'\toprule', r'Set & SIPS lags & SIPS-L & Anchor \\', r'\midrule']
 for name, Y, lab, sh_, key in SETS:
     if lab not in labs: continue
     sp_ = json.load(open(f"{RES}/sips_{name}{'' if not Y or Y == 2024 else f'_y{Y}'}.json")); kk = f'{name}_{Y or 2024}'
@@ -302,7 +302,7 @@ for lab, nm_, yrs in [('VIC-L 2014', 'VIC, AEMO data', '6'), ('Victoria 2014', '
     if lab not in R or 'safe' not in R[lab]: continue
     d_ = R[lab]; inf_ = json.load(open(f"{d_['b'].dir}/info_SAFE_s0.json"))
     rows_.append(f"{nm_} & {yrs} & {inf_['best_step']} & {S[lab]['rows'][d_['A']]['score']:.2f} & {d_['safe']['score']:.2f} & {d_['p_anchor']:.3f} \\\\")
-L = [r'\begin{table}[t]\centering\caption{History length and the no-harm selection: training years, update selected for SAFE (0: the anchor is kept), MAPE (\%) of the anchor and of SAFE, and the Diebold--Mariano p-value of SAFE against its anchor.}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lccccc}', r'\toprule', r'Set & Years & Update & Anchor & SAFE & $p$ \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}\end{adjustbox}', r'\end{table}']
+L = [r'\begin{table}[t]\centering\caption{History length and no-harm selection on Victoria.}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lccccc}', r'\toprule', r'Set & Years & Update & Anchor & SAFE & $p$ \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}\end{adjustbox}', r'\end{table}']
 open('tab_short.tex', 'w').write('\n'.join(L))
 
 # ---------- model confidence sets with SAFE (PROTOCOL section 9a), seed variability, two-system ablation
@@ -357,3 +357,23 @@ for mo in ordx:
     L.append(f"{nm_} & {np.mean([mase[l][mo] for l in alls]):.3f} & {rs[mo]:.2f} & {PW[mo]['mcs']} & {PW[mo]['beaten']} & " + ('--' if mo == 'SAFE' else f"{pw[mo]:.3f}") + ' & ' + ('--' if mo == 'SAFE' else f"{adj[mo]:.3f}") + r' \\')
 L += [r'\bottomrule', r'\end{tabular}\end{adjustbox}', r'\end{table}']; open('tab_rank.tex', 'w').write('\n'.join(L))
 print('TSFM macros', M2)
+
+# ---------- rare regimes on all six systems, and the positive summary numbers
+hl = {}; L = [r'\begin{table}[t]\centering\caption{MAPE (\%) on public holidays and in the Christmas window.}\label{tab:days}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lcccccc}', r'\toprule', r'& \multicolumn{3}{c}{Public holidays} & \multicolumn{3}{c}{Christmas window} \\', r'\cmidrule(lr){2-4}\cmidrule(lr){5-7}', r'Set & Anchor & Net & SAFE & Anchor & Net & SAFE \\', r'\midrule']
+for lab in labs:
+    d = R[lab]; a_ = S[lab]['rows'][d['A']]; n_ = S[lab]['rows'][d['bn']]; sf = d['safe']; row = []
+    for ty in ['holiday', 'festival']:
+        v = [a_[ty], n_[ty], sf[ty]]; hl.setdefault(ty, []).append(v); mn = min(v)
+        row += [(r'\textbf{' + f'{x:.2f}' + '}') if x == mn else f'{x:.2f}' for x in v]
+    L.append(short[lab] + ' & ' + ' & '.join(row) + r' \\')
+mrow = []
+for ty in ['holiday', 'festival']:
+    mv = np.mean(hl[ty], 0); mn = mv.min(); mrow += [(r'\textbf{' + f'{x:.2f}' + '}') if x == mn else f'{x:.2f}' for x in mv]
+L += [r'\midrule', 'Mean & ' + ' & '.join(mrow) + r' \\', r'\bottomrule', r'\end{tabular}\end{adjustbox}', r'\end{table}']; open('tab_days.tex', 'w').write('\n'.join(L))
+hm = np.mean(hl['holiday'], 0); red_ = {short[l]: 100 * (1 - R[l]['safe']['holiday'] / S[l]['rows'][R[l]['A']]['holiday']) for l in labs}
+gain_ = [1 - R[l]['safe']['mase'] / S[l]['rows'][R[l]['A']]['mase'] for l in labs]; import scipy.stats as st_
+netred = {mo: 100 * np.mean([1 - mase[l]['SAFE'] / mase[l][mo] for l in labs]) for mo in ['TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']}
+M3 = dict(HolAnc=f'{hm[0]:.2f}', HolNet=f'{hm[1]:.2f}', HolSAFE=f'{hm[2]:.2f}', HolNSWred=f"{red_['NSW']:.0f}", HolQLDred=f"{red_['QLD']:.0f}",
+          SafeAncK=str(sum(g > 0 for g in gain_)), SafeAncP=f'{st_.binomtest(sum(g > 0 for g in gain_), len(gain_)).pvalue:.3f}', SafeAncMed=f'{100 * np.median(gain_):.1f}',
+          NetRedMin=f'{min(netred.values()):.1f}', NetRedMax=f'{max(netred.values()):.1f}')
+open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M3.items())); print('POS', M3)
