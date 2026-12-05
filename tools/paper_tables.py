@@ -388,7 +388,7 @@ M3 = dict(HolAnc=f'{hm[0]:.2f}', HolNet=f'{hm[1]:.2f}', HolSAFE=f'{hm[2]:.2f}', 
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M3.items())); print('POS', M3)
 
 # ---------- short captions with notes under the tables
-CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'Bold: best; underlined: second; --: not run. $^\\dagger$Test series in the pretraining corpus (Section~\\ref{sec:tsfm}); not ranked.'),
+CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'FARX, FARX14, FARXG and SAFE are introduced in this paper. Bold: best; underlined: second. $^\\dagger$Test series in the pretraining corpus (Section~\\ref{sec:tsfm}); not ranked.'),
         'tab_rank.tex': ('Summary over the six systems', 'MASE: mean over systems. Rank: average rank. In MCS: systems (of six) on which the model is in the 10\\% model confidence set. Sig.\\ inferior: systems on which another model is significantly more accurate (DM test, 5\\%). $p$, $p_{\\rm Holm}$: Wilcoxon signed-rank test of SAFE against the model, raw and Holm-adjusted.'),
         'tab_comb.tex': ('Combining the screened expert with a network', 'Net$\\oplus$expert: equal-weight average of the best network and the expert. Gain: median MAPE reduction of the networks; Sig.: networks improved significantly (DM test, 5\\%).'),
         'tab_days.tex': ('MAPE (\\%) on rare days', 'Net: best network of the system. Christmas window: the 15 days around Christmas and New Year. Bold: lowest.'),
