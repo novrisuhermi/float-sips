@@ -1,18 +1,9 @@
 {
  "sets": {
-  "East Java 2024": {
-   "anchor": 1.52,
-   "safe": 1.48,
-   "p_anchor": 0.069,
-   "best_network": "TimeXer",
-   "best_network_mape": 1.61,
-   "best_combination": "TimeMixer+FARXG",
-   "best_combination_mape": 1.4337408542633057
-  },
   "Spain 2018": {
    "anchor": 5.21,
-   "safe": 5.18,
-   "p_anchor": 0.0,
+   "safe": 5.17,
+   "p_anchor": 0.006,
    "best_network": "iTransformer",
    "best_network_mape": 5.01,
    "best_combination": "iTransformer+FARX",
@@ -48,7 +39,7 @@
   "TAS 2014": {
    "anchor": 2.77,
    "safe": 2.76,
-   "p_anchor": 0.206,
+   "p_anchor": 0.819,
    "best_network": "TimeXer",
    "best_network_mape": 2.76,
    "best_combination": "TimeXer+FARXG",
@@ -56,8 +47,8 @@
   },
   "VIC-L 2014": {
    "anchor": 3.18,
-   "safe": 3.16,
-   "p_anchor": 0.886,
+   "safe": 3.14,
+   "p_anchor": 0.598,
    "best_network": "CycleNet",
    "best_network_mape": 3.18,
    "best_combination": "CycleNet+FARX14",
@@ -65,21 +56,21 @@
   }
  },
  "macros": {
-  "NSets": "7",
-  "NCombos": "41",
-  "NSig": "38",
-  "NPair": "38",
-  "GainMed": "7.3",
-  "NSys": "7",
-  "SAFErank": "2.00",
-  "BestRankModel": "SAFE",
+  "NSets": "6",
+  "NCombos": "33",
+  "NSig": "30",
+  "NPair": "30",
+  "GainMed": "6.6",
+  "NSys": "6",
+  "SAFErank": "2.17",
+  "BestRankModel": "FARXG",
   "BestRank": "2.00",
   "NSafeBetter": "1",
   "NSafeKept": "0",
   "NSafeWorse": "0",
-  "MinHolm": "0.141",
-  "RankSentence": "SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.519).",
+  "MinHolm": "0.281",
+  "RankSentence": "FARXG has the best average rank over systems (2.00), SAFE the second (2.17); SAFE and every screened expert rank above every network.",
   "FriedmanText": "$<0.001$",
-  "NSafeBeatNet": "6"
+  "NSafeBeatNet": "4"
  }
 }

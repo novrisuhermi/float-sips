@@ -30,3 +30,11 @@
   (c) NOT met - on East Java and Queensland only the anchor token and the one-year-back token are needed; the mixture of
   experts, the gate and the lag attention change MAPE by at most 0.01 points, and the in-sample anchor is slightly more
   accurate than the cross-fitted one. By section 9 the rule is to simplify and retarget. Reported as such in the paper.
+- 2026-12-05 D13. East Java removed from the manuscript at the authors' request: its data are not public, so the
+  time-series foundation models (run on external compute) cannot be evaluated on it. All reported results now use the six
+  public systems (ES, NSW, QLD, SA, TAS, VIC); Queensland replaces East Java as the illustrated system (Fig. 1,
+  interpretation, day types, cost), ablations are on Queensland and Victoria, and the history-length analysis uses
+  Victoria only. The rejected-design table (all East Java experiments) is dropped. Consequences on the six systems:
+  FARXG has the best average rank (2.00) and SAFE the second (2.17); mean MASE FARXG 0.5377, SAFE 0.5383; SAFE is in the
+  10% MCS on 6 of 6 systems. Gate 2(a) is therefore not met on the best-rank criterion. The East Java code paths stay in
+  the repository (data loader, Hijri map) but are not used in the paper.

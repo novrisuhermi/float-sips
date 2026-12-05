@@ -7,8 +7,8 @@ lag screening with false-discovery control · functional autoregression with cal
 <p align="center">
 <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white" alt="python">
 <img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white" alt="pytorch">
-<img src="https://img.shields.io/badge/test%20sets-7-0f766e" alt="test sets">
-<img src="https://img.shields.io/badge/power%20systems-7-0f766e" alt="systems">
+<img src="https://img.shields.io/badge/test%20sets-6-0f766e" alt="test sets">
+<img src="https://img.shields.io/badge/power%20systems-6-0f766e" alt="systems">
 <img src="https://img.shields.io/badge/stage-pilot-b45309" alt="stage">
 </p>
 
@@ -17,18 +17,18 @@ lag screening with false-discovery control · functional autoregression with cal
 ## ✨ Highlights
 
 - **Fair, pre-registered protocol.** Every model receives the calendar of the target day, every choice is made on a validation period, and every model is refitted before testing. Splits, metrics, tests and the decision gate were committed in [`PROTOCOL.md`](PROTOCOL.md) before the Australian sets were run.
-- **Structure, found statistically.** *SIPS* reads the useful recent lags from the implied AR weights of a weekly regression-SARIMA; *SIPS-L* finds long-range and calendar-mapped lags (one year back, Hijri year back) in its residuals. Both use Benjamini–Hochberg control.
-- **Screened experts outrank the networks.** SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.519). (Friedman p <0.001).
-- **SAFE is safe.** The network starts from a closed-form functional anchor and is kept only if it improves the validation error: significantly better than its anchor on 1 of 7 sets, anchor kept on 0, significantly worse on 0.
-- **A partner for any network.** Averaging the screened expert with a neural forecaster improves 38 of 41 networks significantly (median gain 7.3%).
-- **Honest negatives.** Calendar gates, joint training, Hijri-aligned lags, one-year-back tokens for networks and quantile heads did not help robustly; see [`RESULTS_LOG.md`](RESULTS_LOG.md).
+- **Structure, found statistically.** *SIPS* reads the useful recent lags from the implied AR weights of a weekly regression-SARIMA; *SIPS-L* finds long-range lags (around one and two years) in its residuals. Both use Benjamini–Hochberg control.
+- **Screened experts outrank the networks.** FARXG has the best average rank over systems (2.00), SAFE the second (2.17); SAFE and every screened expert rank above every network. (Friedman p <0.001).
+- **SAFE is safe.** The network starts from a closed-form functional anchor and is kept only if it improves the validation error: significantly better than its anchor on 1 of 6 sets, anchor kept on 0, significantly worse on 0.
+- **A partner for any network.** Averaging the screened expert with a neural forecaster improves 30 of 33 networks significantly (median gain 6.6%).
+- **Honest negatives.** In ablations on Queensland and Victoria no neural component (mixture of experts, gate, lag attention) adds accuracy on both systems; the anchored correction helps as a whole. See [`DECISIONS.md`](DECISIONS.md).
 
 > **Status: pilot stage** — one seed and default configurations for the networks. Gate 2 of the protocol is not met yet (see [`DECISIONS.md`](DECISIONS.md)); the final stage prescribes five seeds, equal tuning budgets and all networks on all sets.
 
 ## 🧠 SAFE — Statistically Anchored Functional Experts
 
 <p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
-<p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained East Java model. Curves are illustrative; model internals are real.</sub></p>
+<p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained Queensland model. Curves are illustrative; model internals are real.</sub></p>
 
 A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens** (FiLM by lag and calendar), processed by **low-rank spline integral operators** and **calendar-queried daypart attention**; a **calendar-routed mixture of correction experts** and a **gate g(t, c)** decide where the correction applies. Early stopping includes update 0 (= the anchor): *no-harm selection*.
 
@@ -36,13 +36,12 @@ A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the 
 
 | Test set | Anchor | SAFE | Best network | Best network + expert |
 |---|---|---|---|---|
-| East Java 2024 | 1.52 | 1.48 | TimeXer · 1.61 | TimeMixer + FARXG · 1.43 |
-| Spain 2018 | 5.21 | 5.18 | iTransformer · 5.01 | iTransformer + FARX · 4.74 |
+| Spain 2018 | 5.21 | 5.17 | iTransformer · 5.01 | iTransformer + FARX · 4.74 |
 | New South Wales 2014 | 2.26 | 2.20 | CycleNet · 2.28 | CycleNet + FARX14 · 2.16 |
 | Queensland 2014 | 1.94 | 1.91 | SegRNN · 2.01 | SegRNN + FARXG · 1.88 |
 | South Australia 2014 | 4.91 | 4.83 | SegRNN · 5.14 | SegRNN + FARXG · 4.77 |
 | Tasmania 2014 | 2.77 | 2.76 | TimeXer · 2.76 | TimeXer + FARXG · 2.70 |
-| Victoria 2014 | 3.18 | 3.16 | CycleNet · 3.18 | CycleNet + FARX14 · 2.95 |
+| Victoria 2014 | 3.18 | 3.14 | CycleNet · 3.18 | CycleNet + FARX14 · 2.95 |
 
 <p align="center"><img src="docs/assets/ranks.png" width="100%" alt="scaled errors and ranks"></p>
 
@@ -87,7 +86,6 @@ python code/bench.py                         # expert selection, combinations, t
 
 | Set | Source | Resolution | Availability |
 |---|---|---|---|
-| East Java | PLN system load 2020–2025 | 30 min | available from the corresponding author upon request |
 | NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min | public |
 | Victoria, short history (robustness) | `vic_elec`, R package *tsibbledata* | 30 min | public |
 | Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h | public |

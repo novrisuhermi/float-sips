@@ -1,11 +1,11 @@
 """TikZ architecture figure of SAFE in the style of the FLOAT figure: real sparklines, learned kernel, attention,
-routing, gate and the no-harm validation curve of the East Java model. --public draws illustrative curves instead."""
+routing, gate and the no-harm validation curve of the Queensland model. --public draws illustrative curves instead."""
 import sys, json, numpy as np, torch
 sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))), 'code'))
 import data
-PUB = '--public' in sys.argv; R = __import__('os').environ.get('FLOAT_RES', 'results'); D = f'{R}/EJ_p1'
-d = data.load('EJ'); Y = d['Y'][0]; cal = d['cal']; tr, va, te = d['split']
-sp = json.load(open(f'{R}/sips_EJ.json')); lags = sp['lags'] + [364]; w = np.array(sp['weights'] + [min(sp['weights'])])
+PUB = '--public' in sys.argv; R = __import__('os').environ.get('FLOAT_RES', 'results'); D = f'{R}/QLD_p1'
+d = data.load('QLD'); Y = d['Y'][0]; cal = d['cal']; tr, va, te = d['split']
+sp = json.load(open(f'{R}/sips_QLD.json')); lags = sp['lags'] + [364]; w = np.array(sp['weights'] + [min(sp['weights'])])
 Z, mu, sd = data.standardize(d); mu, sd = float(np.asarray(mu)[0]), float(np.asarray(sd)[0])
 A = np.load(f'{D}/pred_FARXG_s0.npy') * sd + mu; S = np.load(f'{D}/pred_SAFE_s0.npy') * sd + mu
 lo = np.load(f'{D}/qlo_SAFE_s0.npy') * sd + mu; hi = np.load(f'{D}/qhi_SAFE_s0.npy') * sd + mu
@@ -19,7 +19,7 @@ Kts = np.abs(Phi @ np.diag(wn) @ Psi.T); Kc = Kts.reshape(8, 6, 8, 6).mean((1, 3
 G = B @ st['Cg'].numpy(); G = np.exp(G - G.max(1, keepdims=True)); G = G / G.sum(1, keepdims=True)
 hist = json.load(open(f'{D}/info_SAFE_s0.json'))['hist']; v0 = float(((np.load(f'{D}/vpred_FARXG_s0.npy') - Z[0, tr:tr + va]) ** 2).mean())
 vc = [(0, v0)] + [tuple(h) for h in hist]; bstep = json.load(open(f'{D}/info_SAFE_s0.json'))['best_step']
-pi = np.abs(np.array(sp['per'][0]['pi'])); Ls = json.load(open(f'{R}/sips_long.json'))['EJ_2024']; keys = ['357', '364', '365', '371', 'Hijri']
+pi = np.abs(np.array(sp['per'][0]['pi'])); Ls = json.load(open(f'{R}/sips_long.json'))['QLD_2024']; keys = ['357', '364', '365', '371', '728']
 if PUB:   # illustrative curves only (no data)
     t_ = np.linspace(0, 1, 48); base = 0.6 + 0.25 * np.sin(2 * np.pi * (t_ - 0.3)) + 0.18 * np.exp(-((t_ - 0.78) / 0.07) ** 2)
     Y = np.stack([base * (1 + 0.04 * np.sin(i)) + 0.02 * np.cos(7 * t_ + i) for i in range(len(Y))]); yt = Y[days]

@@ -27,7 +27,7 @@ b1 = box(fig, 0.01, r1y, 0.15, r1h, 'Daily curves', 'X_d(t), t = 1..m\ncalendar 
 b2 = box(fig, 0.19, r1y, 0.17, r1h, 'SIPS  (short lags)', 'weekly regression-SARIMA\nimplied AR weights pi_j\ndelta-method SE, Akaike\naveraging, BH-FDR, mass rule', C['stat'])
 b3 = box(fig, 0.39, r1y, 0.17, r1h, 'SIPS-L  (long lags)', 'residual autocorrelation\nat 357..728 d and Hijri map\nBH-FDR, round to weeks,\nvalidation gate', C['stat'])
 b4 = box(fig, 0.59, r1y, 0.19, r1h, 'Statistical anchor  A_d', 'functional AR on screened lags\n+ calendar coefficient functions\nridge, closed form; cross-fitted\non training days (5 blocks)', C['stat'])
-b5 = box(fig, 0.81, r1y, 0.18, r1h, 'Screened structure', 'S = {1, 2, 7, 8, 14}\nS_L = {364}  (East Java)\nprior weights w_l ~ |pi_l|', C['stat'])
+b5 = box(fig, 0.81, r1y, 0.18, r1h, 'Screened structure', 'S = {1, 2, 7, 8, 14}\nS_L = {364}  (Queensland)\nprior weights w_l ~ |pi_l|', C['stat'])
 for (pa, pb) in [(b1, b2), (b2, b3), (b3, b4)]: arrow(fig, (pa[0] + pa[2] + 0.004, r1y + r1h / 2), (pb[0] - 0.004, r1y + r1h / 2))
 arrow(fig, (b3[0] + b3[2] / 2, r1y), (b5[0] + 0.03, r1y - 0.0), C['stat'], ':')
 # row 2: neural correction

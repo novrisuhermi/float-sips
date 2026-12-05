@@ -56,10 +56,10 @@ def framework():
     a = axes[1]; Z = Y[400:430]; Zn = (Z - Z.mean(1, keepdims=True)) / Z.std(1, keepdims=True); t = np.arange(48) / 2
     for z in Zn: a.plot(t, z, color=C['teal'], lw=0.5, alpha=0.35)
     a.plot(t, Zn.mean(0), color=C['teal'], lw=1.6); a.set_xlabel('hour of day', fontsize=7); a.set_yticks([])
-    sp = json.load(open(f'{RES}/sips_EJ.json')); p = sp['per'][0]; pi = np.abs(np.array(p['pi'])); sel = set(sp['lags'])
+    sp = json.load(open(f'{RES}/sips_QLD.json')); p = sp['per'][0]; pi = np.abs(np.array(p['pi'])); sel = set(sp['lags'])
     a = axes[2]; a.bar(np.arange(1, 15), pi, color=[C['violet'] if j in sel else C['grey'] for j in range(1, 15)], width=0.75)
     a.set_xticks([1, 7, 14]); a.set_xlabel('lag (days)', fontsize=7); a.set_ylabel('|weight|', fontsize=7)
-    L = json.load(open(f'{RES}/sips_long.json'))['EJ_2024']; ks = ['357', '364', '365', '371', 'Hijri']
+    L = json.load(open(f'{RES}/sips_long.json'))['QLD_2024']; ks = ['357', '364', '365', '371', '728']
     a = axes[3]; a.bar(range(len(ks)), [L[k]['r'] for k in ks], color=[C['rose'] if L[k]['selected'] else C['grey'] for k in ks], width=0.7)
     a.axhline(1.96 / np.sqrt(L['365']['n']), color=C['sub'], lw=0.6, ls='--'); a.axhline(0, color=C['ink'], lw=0.5)
     a.set_xticks(range(len(ks))); a.set_xticklabels(['357', '364', '365', '371', 'Hij.'], fontsize=6.5); a.set_ylabel('resid. corr.', fontsize=7)
@@ -79,15 +79,15 @@ def framework():
 
 def screening():
     fig, ax = plt.subplots(1, 2, figsize=(10, 3.3), dpi=200, gridspec_kw=dict(width_ratios=[1.25, 1]))
-    for nm, col, off in [('EJ', C['violet'], -0.2), ('ES', C['teal'], 0.2)]:
+    for nm, col, off in [('QLD', C['violet'], -0.2), ('ES', C['teal'], 0.2)]:
         sp = json.load(open(f'{RES}/sips_{nm}.json')); p = sp['per'][0]; pi, se = np.array(p['pi']), np.array(p['se'])
         j = np.arange(1, 15); sel = np.isin(j, sp['lags'])
-        ax[0].bar(j + off, pi, width=0.38, color=[col if s else C['grey'] for s in sel], label={'EJ': 'East Java', 'ES': 'Spain'}[nm])
+        ax[0].bar(j + off, pi, width=0.38, color=[col if s else C['grey'] for s in sel], label={'QLD': 'Queensland', 'ES': 'Spain'}[nm])
         ax[0].errorbar(j + off, pi, yerr=1.96 * se, fmt='none', ecolor=C['sub'], lw=0.6, capsize=1.5)
     ax[0].axhline(0, color=C['ink'], lw=0.5); ax[0].set_xticks(range(1, 15)); ax[0].set_xlabel('lag (days)'); ax[0].set_ylabel(r'implied AR weight $\pi_j$ (95% band)')
     ax[0].set_title('SIPS: short lags (coloured = selected)', fontsize=9, loc='left'); ax[0].legend(frameon=False, fontsize=7)
-    Ls = json.load(open(f'{RES}/sips_long.json')); ks = ['357', '364', '365', '371', 'Hijri']
-    for i, (key, lab, col) in enumerate([('EJ_2024', 'East Java, train to 2022', C['rose']), ('EJ_2023', 'East Java, train to 2021', C['amber'])]):
+    Ls = json.load(open(f'{RES}/sips_long.json')); ks = ['357', '364', '365', '371', '728']
+    for i, (key, lab, col) in enumerate([('QLD_2024', 'Queensland, train to 2022', C['rose']), ('EJ_2023', 'Queensland, train to 2021', C['amber'])]):
         v = Ls[key]; xs = np.arange(len(ks)) + (i - 0.5) * 0.36
         ax[1].bar(xs, [v[k]['r'] for k in ks], width=0.34, color=[col if v[k]['selected'] else C['grey'] for k in ks], label=lab)
     ax[1].axhline(0, color=C['ink'], lw=0.5); ax[1].set_xticks(range(len(ks))); ax[1].set_xticklabels(['357', '364', '365', '371', 'Hijri map'])

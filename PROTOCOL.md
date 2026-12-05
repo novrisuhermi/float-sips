@@ -1,4 +1,4 @@
-# PROTOCOL (pre-registered) - version 1, 3 December 2026; amended to version 2, 5 December 2026 (see the end)
+# PROTOCOL (pre-registered) - version 1, 3 December 2026; amended to versions 2 and 3, 5 December 2026 (see the end)
 
 Written and committed before any run on the AEMO sets. Changes after this commit are logged in DECISIONS.md.
 
@@ -72,3 +72,8 @@ seeds and its default configuration, and its accuracy is reported as the average
 accuracy of a seed ensemble). The main results use one test set per power system (seven systems); the second East Java
 forecast origin and the short Victorian history are reported as a study of history length. Time-series foundation models
 are not included. The decision rules of section 9 are unchanged and are evaluated on the amended evidence.
+
+## Amendment, version 3 (5 December 2026)
+The manuscript reports only the six public systems (ES, NSW, QLD, SA, TAS, VIC); East Java is dropped because its data
+cannot be moved to the external compute used for the time-series foundation models (DECISIONS D13). The history-length
+analysis uses the short Victorian history (vic_elec). Decision rules unchanged.
