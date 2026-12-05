@@ -28,7 +28,9 @@ def setup(name):
     D = data.load(name, cache=False); Y = np.asarray(D['Y'][0], dtype=float); tr, va, te = D['split']
     days = np.arange(tr + va, tr + va + te); m = Y.shape[1]
     ctx = [Y[t - CTX_DAYS:t].reshape(-1).astype('float32') for t in days]
-    return dict(Y=Y, y=Y[days], ctx=ctx, m=m, scale=float(np.abs(Y[:tr][7:] - Y[:tr][:-7]).mean()), days=days)
+    import pandas as pd
+    start = [pd.Timestamp(D['dates'][t - CTX_DAYS]) for t in days]          # first day of each context window
+    return dict(Y=Y, y=Y[days], ctx=ctx, m=m, scale=float(np.abs(Y[:tr][7:] - Y[:tr][:-7]).mean()), days=days, start=start)
 
 
 def score(S, P):
@@ -41,12 +43,50 @@ def seasonal_naive(S):            # used only to check that the data and metrics
     return S['Y'][S['days'] - 7]
 
 
-MODELS = {'SeasonalNaive': seasonal_naive}
+_cache = {}
+
+
+def chronos2(S):
+    """Chronos-2 (amazon/chronos-2), pandas API from the model card; median forecast. Each test day is its own series and
+    cross-learning is switched off: later contexts contain the actual curve of earlier test days."""
+    import pandas as pd, torch
+    from chronos import Chronos2Pipeline
+    if 'c2' not in _cache:
+        _cache['c2'] = Chronos2Pipeline.from_pretrained('amazon/chronos-2', device_map='cuda' if torch.cuda.is_available() else 'cpu')
+    pipe, m = _cache['c2'], S['m']; freq = '30min' if m == 48 else 'h'
+    df = pd.concat([pd.DataFrame({'id': i, 'timestamp': pd.date_range(st, periods=len(c), freq=freq), 'target': c})
+                    for i, (st, c) in enumerate(zip(S['start'], S['ctx']))], ignore_index=True)
+    kw = dict(prediction_length=m, quantile_levels=[0.1, 0.5, 0.9], id_column='id', timestamp_column='timestamp', target='target')
+    try:
+        out = pipe.predict_df(df, cross_learning=False, **kw)
+    except TypeError:                                                      # no such argument: forecast one series per call
+        out = pd.concat([pipe.predict_df(g, **kw) for _, g in df.groupby('id')], ignore_index=True)
+    col = '0.5' if '0.5' in out.columns else 'predictions'
+    return out.sort_values(['id', 'timestamp'])[col].to_numpy(dtype=float).reshape(len(S['ctx']), m)
+
+
+def timesfm25(S):
+    """TimesFM 2.5 (google/timesfm-2.5-200m-pytorch), API from the model card; point forecast."""
+    import timesfm
+    if 'tf' not in _cache:
+        _cache['tf'] = timesfm.TimesFM_2p5_200M_torch.from_pretrained('google/timesfm-2.5-200m-pytorch', torch_compile=False)
+    model = _cache['tf']
+    model.compile(timesfm.ForecastConfig(max_context=len(S['ctx'][0]), max_horizon=256, normalize_inputs=True, use_continuous_quantile_head=True,
+                                         force_flip_invariance=True, infer_is_positive=True, fix_quantile_crossing=True))
+    point, _ = model.forecast(horizon=S['m'], inputs=S['ctx'])
+    return np.asarray(point, dtype=float)[:, :S['m']]
+
+
+MODELS = {'SeasonalNaive': seasonal_naive, 'Chronos2': chronos2, 'TimesFM25': timesfm25}
 
 if __name__ == '__main__':
     fetch(); names = sys.argv[1:] or ['SeasonalNaive']
     for sysn in SYSTEMS:
         S = setup(sysn)
         for name in names:
-            t0 = time.time(); P = MODELS[name](S); r = score(S, P)
-            print(json.dumps(dict(system=sysn, model=name, seconds=round(time.time() - t0, 1), **{k: (round(v, 4) if k != 'dmse' else v) for k, v in r.items()}) if True else None), flush=True)
+            t0 = time.time()
+            try:
+                P = MODELS[name](S); r = score(S, P)
+                print(json.dumps(dict(system=sysn, model=name, seconds=round(time.time() - t0, 1), **{k: (round(v, 4) if k != 'dmse' else v) for k, v in r.items()})), flush=True)
+            except Exception as ex:
+                print(json.dumps(dict(system=sysn, model=name, error=f'{type(ex).__name__}: {ex}'[:300])), flush=True)
