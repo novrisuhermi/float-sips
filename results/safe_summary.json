@@ -9,24 +9,6 @@
    "best_combination": "TimeMixer+FARXG",
    "best_combination_mape": 1.4337408542633057
   },
-  "East Java 2023": {
-   "anchor": 1.49,
-   "safe": 1.49,
-   "p_anchor": 1.0,
-   "best_network": "SegRNN",
-   "best_network_mape": 1.41,
-   "best_combination": "SegRNN+FARXG",
-   "best_combination_mape": 1.333221673965454
-  },
-  "Victoria 2014": {
-   "anchor": 4.17,
-   "safe": 4.17,
-   "p_anchor": 1.0,
-   "best_network": "DLinear",
-   "best_network_mape": 3.85,
-   "best_combination": "FLOATX+FARX",
-   "best_combination_mape": 3.715095043182373
-  },
   "Spain 2018": {
    "anchor": 5.21,
    "safe": 5.18,
@@ -83,20 +65,20 @@
   }
  },
  "macros": {
-  "NSets": "9",
-  "NCombos": "57",
-  "NSig": "54",
-  "NPair": "54",
-  "GainMed": "8.5",
+  "NSets": "7",
+  "NCombos": "41",
+  "NSig": "38",
+  "NPair": "38",
+  "GainMed": "7.3",
   "NSys": "7",
   "SAFErank": "2.00",
   "BestRankModel": "SAFE",
   "BestRank": "2.00",
   "NSafeBetter": "2",
-  "NSafeKept": "2",
+  "NSafeKept": "0",
   "NSafeWorse": "0",
   "MinHolm": "0.141",
-  "RankSentence": "SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.513).",
+  "RankSentence": "SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.517).",
   "FriedmanText": "$<0.001$",
   "NSafeBeatNet": "6"
  }
