@@ -20,8 +20,8 @@
   },
   "QLD 2014": {
    "anchor": 1.94,
-   "safe": 1.91,
-   "p_anchor": 0.363,
+   "safe": 1.92,
+   "p_anchor": 0.58,
    "best_network": "SegRNN",
    "best_network_mape": 2.01,
    "best_combination": "SegRNN+FARXG",

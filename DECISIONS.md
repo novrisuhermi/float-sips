@@ -38,3 +38,11 @@
   FARXG has the best average rank (2.00) and SAFE the second (2.17); mean MASE FARXG 0.5377, SAFE 0.5383; SAFE is in the
   10% MCS on 6 of 6 systems. Gate 2(a) is therefore not met on the best-rank criterion. The East Java code paths stay in
   the repository (data loader, Hijri map) but are not used in the paper.
+- 2026-12-05 D14. Zero-shot foundation models run on Google Colab with final_stage/tsfm_colab.ipynb (public data
+  byte-identical to the paper's; seasonal naive reproduces the benchmark). Chronos-2: MAPE 2.08-5.28, less accurate than
+  SAFE on 6 of 6 systems. TimesFM 2.5: MAPE 0.59-2.44, 1.1-5.5 times below the best model trained on the training years.
+  Its pretraining corpus (Salesforce/GiftEvalPretrain) contains australian_electricity_demand (Monash, five states,
+  2002-2015), elecdemand (one year of half-hourly readings, 71 KB: Victoria 2014, our Victorian test year) and spain:
+  test-set leakage. Both models are reported but excluded from all tests. Pairwise DM tests over the ten clean models:
+  SAFE, FARXG and FARX14 are in the 10% MCS on 6 of 6 systems; FARXG and FARX14 are never significantly beaten, SAFE once
+  (FARX14 on Spain), every network on at least two systems. SAFE is therefore not the single best model.

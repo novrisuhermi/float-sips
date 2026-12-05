@@ -38,7 +38,7 @@ A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the 
 |---|---|---|---|---|
 | Spain 2018 | 5.21 | 5.17 | iTransformer · 5.01 | iTransformer + FARX · 4.74 |
 | New South Wales 2014 | 2.26 | 2.20 | CycleNet · 2.28 | CycleNet + FARX14 · 2.16 |
-| Queensland 2014 | 1.94 | 1.91 | SegRNN · 2.01 | SegRNN + FARXG · 1.88 |
+| Queensland 2014 | 1.94 | 1.92 | SegRNN · 2.01 | SegRNN + FARXG · 1.88 |
 | South Australia 2014 | 4.91 | 4.83 | SegRNN · 5.14 | SegRNN + FARXG · 4.77 |
 | Tasmania 2014 | 2.77 | 2.76 | TimeXer · 2.76 | TimeXer + FARXG · 2.70 |
 | Victoria 2014 | 3.18 | 3.14 | CycleNet · 3.18 | CycleNet + FARX14 · 2.95 |
