@@ -48,8 +48,8 @@ in 24 of 27 cases it is not significantly different from averaging with a second
 
 
 ## 7. Pilot under PROTOCOL v1 with the Australian states (7 test sets, 7 systems)
-SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.517). Friedman p <0.001; smallest Holm-adjusted Wilcoxon p of SAFE against a competitor 0.141.
-SAFE against its anchor: significantly better on 2 sets, anchor kept on 0, significantly worse on 0; more accurate than the best network of the set on 6 of 7.
+SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.519). Friedman p <0.001; smallest Holm-adjusted Wilcoxon p of SAFE against a competitor 0.141.
+SAFE against its anchor: significantly better on 1 sets, anchor kept on 0, significantly worse on 0; more accurate than the best network of the set on 6 of 7.
 Equal-weight combination with the screened expert improves 38 of 41 networks significantly (median gain 7.3%).
-Per set (MAPE %): East Java 2024: anchor 1.52, SAFE 1.46, best network TimeXer 1.61; Spain 2018: anchor 5.21, SAFE 5.18, best network iTransformer 5.01; NSW 2014: anchor 2.26, SAFE 2.2, best network CycleNet 2.28; QLD 2014: anchor 1.94, SAFE 1.91, best network SegRNN 2.01; SA 2014: anchor 4.91, SAFE 4.73, best network SegRNN 5.14; TAS 2014: anchor 2.77, SAFE 2.76, best network TimeXer 2.76; VIC-L 2014: anchor 3.18, SAFE 3.16, best network CycleNet 3.18.
+Per set (MAPE %): East Java 2024: anchor 1.52, SAFE 1.48, best network TimeXer 1.61; Spain 2018: anchor 5.21, SAFE 5.18, best network iTransformer 5.01; NSW 2014: anchor 2.26, SAFE 2.2, best network CycleNet 2.28; QLD 2014: anchor 1.94, SAFE 1.91, best network SegRNN 2.01; SA 2014: anchor 4.91, SAFE 4.83, best network SegRNN 5.14; TAS 2014: anchor 2.77, SAFE 2.76, best network TimeXer 2.76; VIC-L 2014: anchor 3.18, SAFE 3.16, best network CycleNet 3.18.
 Gate 2 status: see DECISIONS.md (D7).

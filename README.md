@@ -18,8 +18,8 @@ lag screening with false-discovery control · functional autoregression with cal
 
 - **Fair, pre-registered protocol.** Every model receives the calendar of the target day, every choice is made on a validation period, and every model is refitted before testing. Splits, metrics, tests and the decision gate were committed in [`PROTOCOL.md`](PROTOCOL.md) before the Australian sets were run.
 - **Structure, found statistically.** *SIPS* reads the useful recent lags from the implied AR weights of a weekly regression-SARIMA; *SIPS-L* finds long-range and calendar-mapped lags (one year back, Hijri year back) in its residuals. Both use Benjamini–Hochberg control.
-- **Screened experts outrank the networks.** SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.517). (Friedman p <0.001).
-- **SAFE is safe.** The network starts from a closed-form functional anchor and is kept only if it improves the validation error: significantly better than its anchor on 2 of 7 sets, anchor kept on 0, significantly worse on 0.
+- **Screened experts outrank the networks.** SAFE and FARXG share the best average rank over systems (2.00); SAFE and every screened expert rank above every network; SAFE has the lowest mean MASE (0.519). (Friedman p <0.001).
+- **SAFE is safe.** The network starts from a closed-form functional anchor and is kept only if it improves the validation error: significantly better than its anchor on 1 of 7 sets, anchor kept on 0, significantly worse on 0.
 - **A partner for any network.** Averaging the screened expert with a neural forecaster improves 38 of 41 networks significantly (median gain 7.3%).
 - **Honest negatives.** Calendar gates, joint training, Hijri-aligned lags, one-year-back tokens for networks and quantile heads did not help robustly; see [`RESULTS_LOG.md`](RESULTS_LOG.md).
 
@@ -36,11 +36,11 @@ A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the 
 
 | Test set | Anchor | SAFE | Best network | Best network + expert |
 |---|---|---|---|---|
-| East Java 2024 | 1.52 | 1.46 | TimeXer · 1.61 | TimeMixer + FARXG · 1.43 |
+| East Java 2024 | 1.52 | 1.48 | TimeXer · 1.61 | TimeMixer + FARXG · 1.43 |
 | Spain 2018 | 5.21 | 5.18 | iTransformer · 5.01 | iTransformer + FARX · 4.74 |
 | New South Wales 2014 | 2.26 | 2.20 | CycleNet · 2.28 | CycleNet + FARX14 · 2.16 |
 | Queensland 2014 | 1.94 | 1.91 | SegRNN · 2.01 | SegRNN + FARXG · 1.88 |
-| South Australia 2014 | 4.91 | 4.73 | SegRNN · 5.14 | SegRNN + FARXG · 4.77 |
+| South Australia 2014 | 4.91 | 4.83 | SegRNN · 5.14 | SegRNN + FARXG · 4.77 |
 | Tasmania 2014 | 2.77 | 2.76 | TimeXer · 2.76 | TimeXer + FARXG · 2.70 |
 | Victoria 2014 | 3.18 | 3.16 | CycleNet · 3.18 | CycleNet + FARX14 · 2.95 |
 

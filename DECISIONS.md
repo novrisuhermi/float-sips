@@ -19,3 +19,14 @@
 - 2026-12-04 D9. Pilot status of Gate 2 with all nine sets (seven systems): (a) partly met - SAFE shares the best average rank
   with FARXG and has the lowest mean MASE; it is not significantly worse than any competitor, but the model confidence
   set including SAFE has not been computed; (b) met; (c) open. The pilot uses one seed and default configurations.
+- 2026-12-05 D10. PROTOCOL amended to version 2 (computational deviation in section 6, documented above); the manuscript
+  states the deviation. SAFE is evaluated as the average over seeds of single models; earlier tables averaged the forecasts
+  of the seeds (a seed ensemble), which favoured SAFE against single-seed baselines - corrected.
+- 2026-12-05 D11. Main results restricted to one test set per power system; East Java test 2023 and Victoria (vic_elec) moved
+  to the history-length analysis. Ablations repeated on a second system (QLD).
+- 2026-12-05 D12. Gate 2 on the amended evidence (seven systems; SAFE averaged over seeds of single models):
+  (a) met - SAFE shares the best average rank with FARXG, is not significantly worse than any competitor (Wilcoxon-Holm 5%)
+  and is in the 10% model confidence set on 7 of 7 systems; (b) met - never significantly worse than its anchor (DM 5%);
+  (c) NOT met - on East Java and Queensland only the anchor token and the one-year-back token are needed; the mixture of
+  experts, the gate and the lag attention change MAPE by at most 0.01 points, and the in-sample anchor is slightly more
+  accurate than the cross-fitted one. By section 9 the rule is to simplify and retarget. Reported as such in the paper.

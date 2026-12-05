@@ -1,4 +1,4 @@
-# PROTOCOL (pre-registered) - version 1, 3 December 2026
+# PROTOCOL (pre-registered) - version 1, 3 December 2026; amended to version 2, 5 December 2026 (see the end)
 
 Written and committed before any run on the AEMO sets. Changes after this commit are logged in DECISIONS.md.
 
@@ -64,3 +64,11 @@ SIPS-L recomputed for every origin from its training years only.
 ## 11. Foundation models
 Zero-shot Chronos-2, TimesFM-2.5 and Moirai-2 through local scripts. Results on public sets are flagged for possible
 exposure in pretraining corpora; East Java is the clean zero-shot test.
+
+## Amendment, version 2 (5 December 2026)
+Deviation from section 6, for computational reasons (single processor core, no access to model hubs): the neural
+baselines are run with one seed and the default configuration of their official implementations; SAFE is run with three
+seeds and its default configuration, and its accuracy is reported as the average over seeds of single models (not the
+accuracy of a seed ensemble). The main results use one test set per power system (seven systems); the second East Java
+forecast origin and the short Victorian history are reported as a study of history length. Time-series foundation models
+are not included. The decision rules of section 9 are unchanged and are evaluated on the amended evidence.

@@ -11,11 +11,11 @@ Learned models: the number of updates (boosting rounds, ridge penalty) is select
 model is refitted on training + validation data and forecasts the test year one to seven days ahead (recursively).
 """
 import sys, os, json, time, argparse, numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as Fn
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+sys.path.insert(0, '/home/claude/code')
 from exp import Task, Seq, fit
 from float_model import FLOAT, n_params, bspline_basis
 torch.set_num_threads(1)
-RES = os.environ.get('FLOAT_RES', __import__('os').environ.get('FLOAT_RES', 'results'))
+RES = os.environ.get('FLOAT_RES', '/home/claude/res')
 NCF = 28
 
 
@@ -232,7 +232,8 @@ def run(a):
         if Lann: task.train = task.train[task.train[:, 1] >= h0 + Lann]
         trv = np.concatenate([task.train, task.val]); allp = np.concatenate([task.train, task.val, task.test])
         farx = FARXSkip(task, sp['lags'], annual=Lann); farx.select(task.train, task.val); nf = 0 if 'nocf' in ab else 5
-        mk = lambda: SAFE(task.m, use_moe='nomoe' not in ab, use_gate='nogate' not in ab, use_anchor_token='noatok' not in ab, use_attn='noattn' not in ab)
+        safe_kw = json.loads(os.environ.get('FLOAT_SAFE_CFG', '{}'))
+        mk = lambda: SAFE(task.m, **safe_kw, use_moe='nomoe' not in ab, use_gate='nogate' not in ab, use_anchor_token='noatok' not in ab, use_attn='noattn' not in ab)
         def fwd_of(mod):
             def fwd(P, D0=None, Pred=None, full=False):
                 xl, cl, ct, y = task.float_batch(P, lags, D0, Pred)

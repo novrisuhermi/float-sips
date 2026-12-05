@@ -9,12 +9,12 @@ import sys, os, json, time, math, argparse, importlib
 from types import SimpleNamespace
 import numpy as np, torch, torch.nn as nn
 
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); sys.path.insert(0, __import__('os').environ.get('FLOAT_TSLIB', 'tslib')); sys.path.insert(0, __import__('os').environ.get('FLOAT_CYCLENET', 'cyclenet'))
+sys.path.insert(0, '/home/claude/code'); sys.path.insert(0, '/home/claude/tslib'); sys.path.insert(0, '/home/claude/cyclenet')
 import data
 from float_model import FLOAT, n_params
 
 torch.set_num_threads(1)
-RES = os.environ.get('FLOAT_RES', __import__('os').environ.get('FLOAT_RES', 'results'))
+RES = os.environ.get('FLOAT_RES', '/home/claude/res')
 
 
 class Task:
@@ -104,12 +104,12 @@ class Seq(nn.Module):
     def __init__(self, name, task):
         super().__init__()
         self.name, m, J = name, task.m, task.J
-        args = SimpleNamespace(**{**BASE, **CFG.get(name, {}), 'seq_len': J * m, 'label_len': m, 'pred_len': m,
+        args = SimpleNamespace(**{**BASE, **CFG.get(name, {}), **__import__('json').loads(__import__('os').environ.get('FLOAT_CFG', '{}')), 'seq_len': J * m, 'label_len': m, 'pred_len': m,
                                   'patch_len': m // 2 if name == 'TimeXer' else 16, 'seg_len': m // 2,
                                   'cycle': 7 * m, 'model_type': 'mlp', 'use_revin': True, 'period_len': m})
         if name in ('CycleNet', 'SparseTSF'):
             import importlib.util as iu
-            spec = iu.spec_from_file_location(name, __import__('os').path.join(__import__('os').environ.get('FLOAT_CYCLENET', 'cyclenet'), 'models', f'{name}.py'))
+            spec = iu.spec_from_file_location(name, f'/home/claude/cyclenet/models/{name}.py')
             mod = iu.module_from_spec(spec); spec.loader.exec_module(mod)
             if name == 'CycleNet':
                 args.d_model = 256
