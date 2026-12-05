@@ -6,9 +6,10 @@ ram = Ramadan flag, doy), chronological split (train, val, test) in days.
 """
 import gzip, os, re, json, numpy as np, pandas as pd, holidays
 
-DATA = os.environ.get('FLOAT_DATA', __import__('os').environ.get('FLOAT_DATA', 'data'))
-RES = os.environ.get('FLOAT_RES', __import__('os').environ.get('FLOAT_RES', 'results'))
+DATA = os.environ.get('FLOAT_DATA', '/home/claude/data')
+RES = os.environ.get('FLOAT_RES', '/home/claude/res')
 EJ_XLSX = '/mnt/user-data/uploads/BKJP_REAL.xlsx'
+FTS = '/home/claude/prev/ffarx/FFARX_AppliedEnergy_submission/code/fts_core.py'
 
 
 def _dict_from(src, name):
@@ -16,13 +17,10 @@ def _dict_from(src, name):
     return {int(k): v for k, v in re.findall(r"(\d{4}):\s*'(\d{4}-\d{2}-\d{2})'", src[i:j])}
 
 
-# Eid al-Fitr (first day, Indonesian government calendar) and the start of Ramadan
-EID = {2020: '2020-05-24', 2021: '2021-05-13', 2022: '2022-05-02', 2023: '2023-04-22', 2024: '2024-04-10', 2025: '2025-03-31'}
-RAMADAN = {2020: '2020-04-24', 2021: '2021-04-13', 2022: '2022-04-03', 2023: '2023-03-23', 2024: '2024-03-12', 2025: '2025-03-01'}
-
-
 def eid_ramadan():
-    return dict(EID), dict(RAMADAN)
+    s = open(FTS).read()
+    return _dict_from(s, 'EID'), _dict_from(s, 'RAMADAN')
+
 
 def _calendar(dates, hol, anchors, ram_int=()):
     anc = pd.DatetimeIndex(pd.to_datetime(anchors)).values.astype('datetime64[D]')
@@ -149,3 +147,14 @@ def sips_regressors(d, tr):
     c = d['cal']
     X = np.c_[c['hol'][:tr], (c['spec'][:tr] > 0), c['ram'][:tr], np.eye(7)[c['dow'][:tr]][:, 1:]].astype(float)
     return X[:, X.std(0) > 0]
+
+
+def _from(d, start, name):
+    """Same series with a shorter history: drop the days before `start` (training years shrink, validation and test unchanged)."""
+    i = int(np.searchsorted(np.asarray(d['dates'], dtype='datetime64[ns]'), np.datetime64(start, 'ns')))
+    tr, va, te = d['split']
+    return dict(name=name, Y=d['Y'][:, i:], dates=d['dates'][i:], cal={k: np.asarray(v)[i:] for k, v in d['cal'].items()}, m=d['m'], split=(tr - i, va, te))
+
+
+for _s, _k in [('NSW', 'NSW'), ('QLD', 'QLD'), ('SA', 'SA'), ('TAS', 'TAS'), ('VIC', 'VICL')]:
+    LOADERS[_k + '2y'] = (lambda s=_s, k=_k: _from(load_aemo(s, k + '2y'), '2011-01-01', k + '2y'))

@@ -46,3 +46,7 @@
   test-set leakage. Both models are reported but excluded from all tests. Pairwise DM tests over the ten clean models:
   SAFE, FARXG and FARX14 are in the 10% MCS on 6 of 6 systems; FARXG and FARX14 are never significantly beaten, SAFE once
   (FARX14 on Spain), every network on at least two systems. SAFE is therefore not the single best model.
+- 2026-12-06 D15. Terminology: "no-harm selection" renamed "anchor-fallback selection" (early stopping whose candidates
+  include update 0, where SAFE equals its anchor); the guarantee of Proposition 6 is called non-inferiority. The
+  history-length analysis now uses the same five AEMO series with two training years (2011-2012; keys NSW2y, QLD2y, SA2y,
+  TAS2y, VICL2y in code/data.py) instead of the separate vic_elec data. Fig. 3 shows the MASE matrix only.

@@ -23,14 +23,14 @@ lag screening with false-discovery control · functional autoregression with cal
 - **A partner for any network.** Averaging the screened expert with a neural forecaster improves 30 of 33 networks significantly (median gain 6.6%).
 - **Honest negatives.** In ablations on Queensland and Victoria no neural component (mixture of experts, gate, lag attention) adds accuracy on both systems; the anchored correction helps as a whole. See [`DECISIONS.md`](DECISIONS.md).
 
-> **Status: pilot stage** — one seed and default configurations for the networks. Gate 2 of the protocol is not met yet (see [`DECISIONS.md`](DECISIONS.md)); the final stage prescribes five seeds, equal tuning budgets and all networks on all sets.
+> **Status:** manuscript in preparation. Deviations from the pre-registered protocol are listed in [`DECISIONS.md`](DECISIONS.md).
 
 ## 🧠 SAFE — Statistically Anchored Functional Experts
 
 <p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
 <p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained Queensland model. Curves are illustrative; model internals are real.</sub></p>
 
-A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens** (FiLM by lag and calendar), processed by **low-rank spline integral operators** and **calendar-queried daypart attention**; a **calendar-routed mixture of correction experts** and a **gate g(t, c)** decide where the correction applies. Early stopping includes update 0 (= the anchor): *no-harm selection*.
+A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens** (FiLM by lag and calendar), processed by **low-rank spline integral operators** and **calendar-queried daypart attention**; a **calendar-routed mixture of correction experts** and a **gate g(t, c)** decide where the correction applies. Early stopping includes update 0 (= the anchor): *anchor-fallback selection*.
 
 ## 📊 Results (pilot, MAPE %)
 
@@ -87,7 +87,7 @@ python code/bench.py                         # expert selection, combinations, t
 | Set | Source | Resolution | Availability |
 |---|---|---|---|
 | NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min | public |
-| Victoria, short history (robustness) | `vic_elec`, R package *tsibbledata* | 30 min | public |
+| NSW, QLD, SA, TAS, VIC, short history | same AEMO files, training years 2011–2012 | 30 min | public |
 | Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h | public |
 
 ## 📬 Contact

@@ -262,19 +262,17 @@ L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_by.tex', 'w')
 # ---------- figure: scaled errors by test set and average ranks over systems
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'pdf.fonttype': 42})
 ordm = sorted(CM, key=lambda k_: rs[k_]); Mx = np.array([[mase[l][mo] for l in alls] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
-figr, axr = plt.subplots(1, 2, figsize=(7.16, 2.55), gridspec_kw=dict(width_ratios=[2.6, 1], wspace=0.04, left=0.135, right=0.985, top=0.9, bottom=0.1))
-axr[0].imshow(np.clip(rel, 1, 1.25), cmap='YlOrRd', aspect='auto', vmin=1, vmax=1.25)
+figr, axr = plt.subplots(1, 1, figsize=(3.5, 2.5), gridspec_kw=dict(left=0.27, right=0.99, top=0.92, bottom=0.03))
+ordm = sorted(CM, key=lambda k_: np.mean([mase[l][k_] for l in alls])); Mx = np.array([[mase[l][mo] for l in alls] + [np.mean([mase[l][mo] for l in alls])] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
+axr.imshow(np.clip(rel, 1, 1.25), cmap='YlOrRd', aspect='auto', vmin=1, vmax=1.25)
 for i_ in range(len(ordm)):
-    for j_ in range(len(alls)): axr[0].text(j_, i_, f'{Mx[i_, j_]:.2f}', ha='center', va='center', fontsize=5.6, color='k' if rel[i_, j_] < 1.2 else 'w', fontweight='bold' if rel[i_, j_] == 1 else 'normal')
+    for j_ in range(Mx.shape[1]): axr.text(j_, i_, f'{Mx[i_, j_]:.2f}' if Mx[i_, j_] >= 1 else f'{Mx[i_, j_]:.3f}'[1:], ha='center', va='center', fontsize=5.4, color='k' if rel[i_, j_] < 1.2 else 'w', fontweight='bold' if rel[i_, j_] == 1 else 'normal')
+axr.axvline(len(alls) - 0.5, color='white', lw=2.5)
 lab2 = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive'}
-axr[0].set_xticks(range(len(alls))); axr[0].set_xticklabels([short[l] for l in alls], fontsize=6); axr[0].set_yticks(range(len(ordm))); axr[0].set_yticklabels([lab2.get(mo, mo) for mo in ordm], fontsize=6.2)
-axr[0].tick_params(length=0); axr[0].set_title('MASE by test set (bold: best of the set; darker: further from the best)', fontsize=6.6, loc='left', pad=3)
-colr = ['#b9770e' if mo in ('FARX', 'FARX14', 'FARXG') else ('#c0392b' if mo == 'SAFE' else '#b8bec4') for mo in ordm]
-axr[1].barh(range(len(ordm)), [rs[mo] for mo in ordm], color=colr, height=0.66); axr[1].set_ylim(len(ordm) - 0.5, -0.5); axr[1].set_yticks([]); axr[1].tick_params(labelsize=5.8, length=1.5)
-for i_, mo in enumerate(ordm): axr[1].text(rs[mo] + 0.12, i_, f'{rs[mo]:.1f}', va='center', fontsize=5.8)
-axr[1].set_xlim(0, max(rs.values()) + 1.3); axr[1].set_title(f'average rank, {len(sysl)} systems', fontsize=6.6, loc='left', pad=3)
-[s_.set_visible(False) for s_ in (axr[1].spines['top'], axr[1].spines['right'], axr[1].spines['left'])]
-axr[1].text(0.98, 0.98, 'amber: screened experts\nred: SAFE\ngrey: networks', transform=axr[1].transAxes, ha='right', va='top', fontsize=5.3, color='#566573')
+axr.set_xticks(range(len(alls) + 1)); axr.set_xticklabels([short[l] for l in alls] + ['Mean'], fontsize=5.8); axr.xaxis.tick_top(); axr.set_yticks(range(len(ordm))); axr.set_yticklabels([lab2.get(mo, mo) for mo in ordm], fontsize=5.8)
+for tl in axr.get_yticklabels():
+    if tl.get_text() == 'SAFE': tl.set_color('#c0392b'); tl.set_fontweight('bold')
+axr.tick_params(length=0, pad=1.5); [s_.set_visible(False) for s_ in axr.spines.values()]
 figr.savefig('fig_rank.pdf'); figr.savefig('/home/claude/repo/docs/assets/ranks.png', dpi=220, facecolor='white')
 
 # ---------- sentences that replace the former supplementary tables
@@ -296,14 +294,21 @@ cost = f"On Queensland the anchor is a ridge solve of under a second; SAFE has {
 bys = f"the SIPS lag set is unchanged on {nbysame} of {len(labs)} sets, and {nlk} of the {nl} SIPS-L discoveries remain."
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SensSentence=sens, CostSentence=cost, BYSentence=bys).items()))
 
-# ---------- shorter histories: when is the correction kept?
-rows_ = []
-for lab, nm_, yrs in [('VIC-L 2014', 'VIC, AEMO data', '6'), ('Victoria 2014', 'VIC, \\texttt{vic\\_elec} data', '1.7')]:
-    if lab not in R or 'safe' not in R[lab]: continue
-    d_ = R[lab]; inf_ = json.load(open(f"{d_['b'].dir}/info_SAFE_s0.json"))
-    rows_.append(f"{nm_} & {yrs} & {inf_['best_step']} & {S[lab]['rows'][d_['A']]['score']:.2f} & {d_['safe']['score']:.2f} & {d_['p_anchor']:.3f} \\\\")
-L = [r'\begin{table}[t]\centering\caption{History length and no-harm selection on Victoria.}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{3pt}', r'\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lccccc}', r'\toprule', r'Set & Years & Update & Anchor & SAFE & $p$ \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}\end{adjustbox}', r'\end{table}']
+# ---------- history length: the same AEMO series with six or two training years
+import bench as _bn
+rows_, kept6, kept2, g6, g2 = [], 0, 0, [], []
+for lab, k2, nm_ in [('NSW 2014', 'NSW2y', 'NSW'), ('QLD 2014', 'QLD2y', 'QLD'), ('SA 2014', 'SA2y', 'SA'), ('TAS 2014', 'TAS2y', 'TAS'), ('VIC-L 2014', 'VICL2y', 'VIC')]:
+    d_ = R[lab]; up6 = json.load(open(f"{d_['b'].dir}/info_SAFE_s0.json"))['best_step']; a6 = S[lab]['rows'][d_['A']]['score']; s6_ = d_['safe']['score']
+    dir2 = f'{RES}/{k2}_p1'
+    if not os.path.exists(f'{dir2}/pred_SAFE_s0.npy'): continue
+    b2 = _bn.Bench(k2); an2 = json.load(open(f'{dir2}/anchor.json'))['anchor']; a2 = b2.metrics(b2.load(an2))['score']; s2_ = b2.metrics(b2.load('SAFE'))['score']
+    up2 = json.load(open(f'{dir2}/info_SAFE_s0.json'))['best_step']
+    gg6, gg2 = 100 * (1 - s6_ / a6), 100 * (1 - s2_ / a2); g6.append(gg6); g2.append(gg2); kept6 += up6 > 0; kept2 += up2 > 0
+    rows_.append(f"{nm_} & {up6} & {up2} & {gg6:.2f} & {gg2:.2f} \\\\".replace("& -", "& $-$"))
+L = [r'\begin{table}[t]\centering\caption{History length}\label{tab:short}', r'\footnotesize\setlength{\tabcolsep}{4pt}', r'\begin{tabular}{lcccc}', r'\toprule', r'& \multicolumn{2}{c}{Update} & \multicolumn{2}{c}{Gain (\%)} \\', r'\cmidrule(lr){2-3}\cmidrule(lr){4-5}', r'Set & 6 years & 2 years & 6 years & 2 years \\', r'\midrule'] + rows_ + [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize Same AEMO series with six (2007--2012) or two (2011--2012) training years. Update: training update selected on validation (0: SAFE equals its anchor). Gain: MAPE reduction of SAFE over its anchor.}', r'\end{table}']
 open('tab_short.tex', 'w').write('\n'.join(L))
+if g2: open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(HKeptSix=str(kept6), HKeptTwo=str(kept2), HNsys=str(len(g2)), HGainSix=f'{np.mean(g6):.2f}', HGainTwo=f'{np.mean(g2):.2f}'.replace('-', '$-$'), HNegTwo=str(sum(g < 0 for g in g2))).items()))
+print('HISTORY', rows_, kept6, kept2, np.mean(g6) if g6 else None, np.mean(g2) if g2 else None)
 
 # ---------- model confidence sets with SAFE (PROTOCOL section 9a), seed variability, two-system ablation
 from post import mcs as _mcs
@@ -377,3 +382,22 @@ M3 = dict(HolAnc=f'{hm[0]:.2f}', HolNet=f'{hm[1]:.2f}', HolSAFE=f'{hm[2]:.2f}', 
           SafeAncK=str(sum(g > 0 for g in gain_)), SafeAncP=f'{st_.binomtest(sum(g > 0 for g in gain_), len(gain_)).pvalue:.3f}', SafeAncMed=f'{100 * np.median(gain_):.1f}',
           NetRedMin=f'{min(netred.values()):.1f}', NetRedMax=f'{max(netred.values()):.1f}')
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M3.items())); print('POS', M3)
+
+# ---------- short captions with notes under the tables
+CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'Bold: best; underlined: second; --: not run. $^\\dagger$Test series in the pretraining corpus (Section~\\ref{sec:tsfm}); not ranked.'),
+        'tab_rank.tex': ('Summary over the six systems', 'MASE: mean over systems. Rank: average rank. In MCS: systems (of six) on which the model is in the 10\\% model confidence set. Sig.\\ inferior: systems on which another model is significantly more accurate (DM test, 5\\%). $p$, $p_{\\rm Holm}$: Wilcoxon signed-rank test of SAFE against the model, raw and Holm-adjusted.'),
+        'tab_comb.tex': ('Combining the screened expert with a network', 'Net$\\oplus$expert: equal-weight average of the best network and the expert. Gain: median MAPE reduction of the networks; Sig.: networks improved significantly (DM test, 5\\%).'),
+        'tab_days.tex': ('MAPE (\\%) on rare days', 'Net: best network of the system. Christmas window: the 15 days around Christmas and New Year. Bold: lowest.'),
+        'tab_horizon.tex': ('MAPE (\\%) one to seven days ahead', 'Mean over horizons of one to seven days, recursive forecasts.'),
+        'tab_pi.tex': ('Central 80\\% prediction intervals', 'Cov.: empirical coverage (\\%); width: mean width relative to the load (\\%).'),
+        'tab_abl.tex': ('Ablation of SAFE', 'MAPE (\\%) and the training update selected on validation (0: SAFE equals its anchor).'),
+        'tab_screen.tex': ('Selected lags and anchor', 'SIPS: short lags; SIPS-L: long lags (days); anchor chosen on validation, FARXG with and FARX without the 364-day lag.')}
+for fn_, (cap_, note_) in CAPN.items():
+    if not os.path.exists(fn_): continue
+    s_ = open(fn_).read(); k_ = s_.find('\\caption{'); e_ = s_.find('}\\label{', k_)
+    if k_ < 0 or e_ < 0: print('caption not found', fn_); continue
+    s_ = s_[:k_] + '\\caption{' + cap_ + s_[e_:]
+    env_ = 'table*' if '\\begin{table*}' in s_ else 'table'; wd_ = '\\textwidth' if env_ == 'table*' else '\\columnwidth'
+    s_ = s_.replace('\\end{' + env_ + '}', '\\par\\vspace{2pt}\\parbox{' + wd_ + '}{\\scriptsize ' + note_ + '}\n\\end{' + env_ + '}')
+    if fn_ == 'tab_rank.tex': s_ = s_.replace('Model & MASE & Rank & MCS & Beaten & $p$ & $p_{\\rm Holm}$', 'Model & MASE & Rank & In MCS & Sig.\\ inferior & $p$ & $p_{\\rm Holm}$')
+    open(fn_, 'w').write(s_)
