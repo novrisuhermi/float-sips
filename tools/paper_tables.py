@@ -414,18 +414,6 @@ WEB = os.environ.get('SAFE_ASSETS', 'docs/assets'); README_PATH = os.environ.get
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'mathtext.fontset': 'dejavusans', 'axes.unicode_minus': True})
 def _clean(a):
     for s_ in ('top', 'right'): a.spines[s_].set_visible(False)
-fig = plt.figure(figsize=(10, 3.3), dpi=160); ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 100); ax.set_ylim(0, 33); ax.axis('off')
-steps = [('Daily\ncurves', 'half-hourly demand\nfolded into days', '#eaf2fb', '#2e86c1'), ('Lag\nscreening', 'SIPS: short lags\nSIPS-L: long lags\nFDR control', '#fdf2e9', '#d35400'),
-         ('Statistical\nanchor', 'FARX or FARXG\nclosed form\ncross-fitted', '#e9f7ef', '#1e8449'), ('Neural\ncorrection', 'functional tokens\nintegral operators\nattention, experts\nand gate', '#f4ecf7', '#6c3483'),
-         ('Anchor\nfallback', 'update 0 = anchor\nconformal\n80% band', '#fef9e7', '#b9770e')]
-w_, gap = 17.8, 2.25; x0 = (100 - (5 * w_ + 4 * gap)) / 2
-for i, (tt, dd, fc, ec) in enumerate(steps):
-    x = x0 + i * (w_ + gap)
-    ax.add_patch(mpatches.FancyBboxPatch((x, 3.5), w_, 25.5, boxstyle='round,pad=0.3,rounding_size=1.6', fc=fc, ec=ec, lw=2.2))
-    ax.text(x + w_ / 2, 23.6, tt, ha='center', va='center', fontsize=13, weight='bold', color=ec, linespacing=1.1)
-    ax.text(x + w_ / 2, 11.6, dd, ha='center', va='center', fontsize=10.5, color='#1b2631', linespacing=1.35)
-    if i < 4: ax.annotate('', xy=(x + w_ + gap - 0.15, 16.3), xytext=(x + w_ + 0.15, 16.3), arrowprops=dict(arrowstyle='-|>', color='#566573', lw=2, mutation_scale=16))
-fig.savefig(f'{WEB}/overview.png', facecolor='white'); plt.close(fig)
 mvw = lambda l, mo: mase[l][R[l]['A']] if mo == 'ANCHOR' else mase[l][mo]
 ow = sorted(list(CM) + ['ANCHOR'], key=lambda k_: np.mean([mvw(l, k_) for l in alls])); Mw = np.array([[mvw(l, mo) for l in alls] + [np.mean([mvw(l, mo) for l in alls])] for mo in ow]); rw = Mw / Mw.min(0, keepdims=True)
 fig, ax = plt.subplots(figsize=(10, 5.6), dpi=160); fig.subplots_adjust(left=0.25, right=0.99, top=0.91, bottom=0.02)
@@ -469,7 +457,8 @@ Functional neural networks for forecasting multi-seasonal functional data, with 
 SAFE screens the lag structure statistically, builds a closed-form functional anchor on it, and trains a functional neural network
 that corrects the anchor only when the correction helps on validation data.
 
-<p align="center"><img src="docs/assets/overview.png" width="100%" alt="SAFE pipeline"></p>
+<p align="center"><img src="docs/assets/fig1_overview.png" width="100%" alt="SAFE overview"></p>
+<p align="center"><sub>(I) daily curves · (II) lag screening with SIPS and SIPS-L · (III) the FARX / FARXG anchor · (IV) the functional neural correction · (V) anchor-fallback selection and evaluation. Click the figure to enlarge it.</sub></p>
 
 ## Highlights on six public power systems
 

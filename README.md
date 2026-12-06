@@ -4,7 +4,8 @@ Functional neural networks for forecasting multi-seasonal functional data, with 
 SAFE screens the lag structure statistically, builds a closed-form functional anchor on it, and trains a functional neural network
 that corrects the anchor only when the correction helps on validation data.
 
-<p align="center"><img src="docs/assets/overview.png" width="100%" alt="SAFE pipeline"></p>
+<p align="center"><img src="docs/assets/fig1_overview.png" width="100%" alt="SAFE overview"></p>
+<p align="center"><sub>(I) daily curves · (II) lag screening with SIPS and SIPS-L · (III) the FARX / FARXG anchor · (IV) the functional neural correction · (V) anchor-fallback selection and evaluation. Click the figure to enlarge it.</sub></p>
 
 ## Highlights on six public power systems
 
