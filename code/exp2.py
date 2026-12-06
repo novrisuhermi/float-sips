@@ -242,6 +242,11 @@ def run(a):
             return fwd
         def train(mod, fwd, pairs, steps, val=None, patience=8):
             torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed + 11); opt = torch.optim.Adam(mod.parameters(), lr=a.lr); hist = []
+            if os.environ.get('COST_OUT') and val is not None:
+                def _st():
+                    mod.train(); P = pairs[rng.integers(0, len(pairs), 64)]; (mn, lo, hi, _), y = fwd(P, full=True); l_ = safe_loss(mn, lo, hi, y)
+                    opt.zero_grad(); l_.backward(); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); opt.step()
+                __import__('exp').cost_profile(mod, fwd, pairs, _st)
             def vl():
                 mod.eval()
                 with torch.no_grad(): p = torch.cat([fwd(val[k:k + 2048])[0] for k in range(0, len(val), 2048)])

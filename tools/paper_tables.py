@@ -296,7 +296,11 @@ sens = f"Over 27 settings of the FDR level, the mass threshold and the maximum n
 ci = {mo: json.load(open(f'{RES}/QLD_p1/info_{mo}_s0.json')) for mo in ['SAFE', 'TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']}
 nt = [ci[k]['time'] for k in ci if k != 'SAFE']; npar = [ci[k]['n_params'] for k in ci if k != 'SAFE']
 fmtn = lambda v: f"{int(v):,}".replace(',', '{,}')
-cost = f"On Queensland the anchor is a ridge solve of under a second; SAFE has {fmtn(ci['SAFE']['n_params'])} parameters and needs {ci['SAFE']['time']:.0f}~s for both training stages and all forecasts on one processor core, against {min(nt):.0f}--{max(nt):.0f}~s and {fmtn(min(npar))}--{fmtn(max(npar))} parameters for the networks."
+_cs = json.load(open(f'{RES}/cost/cost_summary.json'))['median']; _c = {d_['model']: d_ for d_ in _cs}; _n = [d_ for d_ in _cs if d_['model'] != 'SAFE']
+_rg = lambda k, f: f"{f(min(d_[k] for d_ in _n))}--{f(max(d_[k] for d_ in _n))}"
+cost = (f"As medians over the six systems on one processor core, the anchor is a ridge solve of under a second; SAFE has {fmtn(int(_c['SAFE']['n_params']))} parameters, fewer than any network ({_rg('n_params', lambda v: fmtn(int(v)))}), "
+        f"and needs {_c['SAFE']['mflops_per_day']:.1f} million floating-point operations (FLOPs) and {_c['SAFE']['latency_ms']:.1f}~ms per forecast day and {_c['SAFE']['update_ms']:.0f}~ms per training update, "
+        f"against {_rg('mflops_per_day', lambda v: f'{v:.2f}')} million FLOPs, {_rg('latency_ms', lambda v: f'{v:.1f}')}~ms and {_rg('update_ms', lambda v: f'{v:.0f}')}~ms for the networks; a full SAFE run takes {_c['SAFE']['run_s']:.0f}~s, against {_rg('run_s', lambda v: f'{v:.0f}')}~s.")
 bys = f"the SIPS lag set is unchanged on {nbysame} of {len(labs)} systems, and {nlk} of the {nl} SIPS-L discoveries remain."
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SensSentence=sens, CostSentence=cost, BYSentence=bys).items()))
 
@@ -537,10 +541,12 @@ docs/assets/     figures used in this README
 pip install -r requirements.txt
 ./setup_baselines.sh                       # official Time-Series-Library and CycleNet code
 export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
+python tools/get_data.py                   # public AEMO and Spanish data into data/
 
 python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
 python code/run_set.py NSW2y QLD2y VICL2y SA2y TAS2y   # same systems with two training years (history length)
 python code/bench.py                            # expert selection, combinations, tests, results/summary.json
+python tools/cost.py                            # parameters, FLOPs, latency and update time of every model
 ```
 
 ## Data

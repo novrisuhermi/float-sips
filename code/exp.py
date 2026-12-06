@@ -131,9 +131,37 @@ class Seq(nn.Module):
 
 
 # ------------------------------------------------------------------ generic trainer
+def cost_profile(model, fwd, pairs, step_fn):
+    """Measure parameters, forward FLOPs and CPU latency for one forecast day, and the time of one training update,
+    then stop the run. Active only when the environment variable COST_OUT names the output file."""
+    import json, os, platform, time
+    from torch.utils.flop_counter import FlopCounterMode
+    torch.set_num_threads(int(os.environ.get('COST_THREADS', '1'))); model.eval(); P1 = pairs[:1]
+    with torch.no_grad():
+        fc = FlopCounterMode(display=False)
+        with fc:
+            fwd(P1)
+        flops = int(fc.get_total_flops())
+        for _ in range(3): fwd(P1)
+        t0 = time.perf_counter(); n_ = 30
+        for _ in range(n_): fwd(P1)
+        lat = (time.perf_counter() - t0) / n_
+    ts = []
+    for i in range(18):
+        t0 = time.perf_counter(); step_fn(); ts.append(time.perf_counter() - t0)
+    rec = dict(flops_per_day=flops, latency_ms=lat * 1e3, step_ms=float(np.median(ts[3:])) * 1e3, n_params=int(sum(p.numel() for p in model.parameters())),
+               threads=torch.get_num_threads(), cpu=platform.processor() or platform.machine(), torch=torch.__version__)
+    json.dump(rec, open(os.environ['COST_OUT'], 'w'), indent=1); print('COST', rec, flush=True); raise SystemExit(0)
+
+
 def fit(model, fwd, task, train, steps, lr, bs=64, eval_every=150, patience=6, seed=0, log=None):
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
+    if __import__('os').environ.get('COST_OUT'):
+        def _step():
+            model.train(); P = train[rng.integers(0, len(train), bs)]; pred, y = fwd(P); loss = ((pred - y) ** 2).mean()
+            opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+        cost_profile(model, fwd, train, _step)
     best, best_state, bad, hist = np.inf, None, 0, []
     t0 = time.time(); step = 0
     v0 = evaluate(model, fwd, task.val_sub)[1]          # step-0 checkpoint (FAR warm start for FLOAT)

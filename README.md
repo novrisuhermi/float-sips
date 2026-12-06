@@ -79,10 +79,12 @@ docs/assets/     figures used in this README
 pip install -r requirements.txt
 ./setup_baselines.sh                       # official Time-Series-Library and CycleNet code
 export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
+python tools/get_data.py                   # public AEMO and Spanish data into data/
 
 python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
 python code/run_set.py NSW2y QLD2y VICL2y SA2y TAS2y   # same systems with two training years (history length)
 python code/bench.py                            # expert selection, combinations, tests, results/summary.json
+python tools/cost.py                            # parameters, FLOPs, latency and update time of every model
 ```
 
 ## Data
