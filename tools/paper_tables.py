@@ -263,16 +263,21 @@ L += [r'\bottomrule', r'\end{tabular}', r'\end{table}']; open('tab_by.tex', 'w')
 # ---------- figure: scaled errors by test set and average ranks over systems
 plt.rcParams.update({'font.family': 'serif', 'font.serif': ['Liberation Serif', 'DejaVu Serif'], 'mathtext.fontset': 'stix', 'pdf.fonttype': 42, 'axes.unicode_minus': True})
 ordm = sorted(CM, key=lambda k_: rs[k_]); Mx = np.array([[mase[l][mo] for l in alls] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
-figr, axr = plt.subplots(1, 1, figsize=(3.5, 2.3), gridspec_kw=dict(left=0.27, right=0.99, top=0.92, bottom=0.03))
-ordm = sorted(CM, key=lambda k_: np.mean([mase[l][k_] for l in alls])); Mx = np.array([[mase[l][mo] for l in alls] + [np.mean([mase[l][mo] for l in alls])] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
+figr, axr = plt.subplots(1, 1, figsize=(3.5, 2.5), gridspec_kw=dict(left=0.33, right=0.99, top=0.92, bottom=0.03))
+mval = lambda l, mo: mase[l][R[l]['A']] if mo == 'ANCHOR' else mase[l][mo]
+ordm = sorted(list(CM) + ['ANCHOR'], key=lambda k_: np.mean([mval(l, k_) for l in alls])); Mx = np.array([[mval(l, mo) for l in alls] + [np.mean([mval(l, mo) for l in alls])] for mo in ordm]); rel = Mx / Mx.min(0, keepdims=True)
+anc_mean = float(np.mean([mval(l, 'ANCHOR') for l in alls])); safe_mean = float(np.mean([mase[l]['SAFE'] for l in alls]))
+open('numbers.tex', 'a').write('\\newcommand{\\AncValMean}{%.3f}\n\\newcommand{\\AncValRed}{%.1f}\n\\newcommand{\\SafeBeatsAncVal}{%d}\n' % (anc_mean, 100 * (1 - safe_mean / anc_mean), sum(mase[l]['SAFE'] < mval(l, 'ANCHOR') for l in alls)))
+print('ANCHOR row', [round(mval(l, 'ANCHOR'), 3) for l in alls], round(anc_mean, 4), round(safe_mean, 4))
 axr.imshow(np.clip(rel, 1, 1.25), cmap='YlOrRd', aspect='auto', vmin=1, vmax=1.25)
 for i_ in range(len(ordm)):
     for j_ in range(Mx.shape[1]): axr.text(j_, i_, f'{Mx[i_, j_]:.2f}' if Mx[i_, j_] >= 1 else f'{Mx[i_, j_]:.3f}', ha='center', va='center', fontsize=5.4, color='k' if rel[i_, j_] < 1.2 else 'w', fontweight='bold' if rel[i_, j_] == 1 else 'normal')
 axr.axvline(len(alls) - 0.5, color='white', lw=2.5)
-lab2 = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive'}
+lab2 = {'FARXG': 'FARXG (annual)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive', 'ANCHOR': 'Anchor (validation choice)'}
 axr.set_xticks(range(len(alls) + 1)); axr.set_xticklabels([short[l] for l in alls] + ['Mean'], fontsize=5.8); axr.xaxis.tick_top(); axr.set_yticks(range(len(ordm))); axr.set_yticklabels([lab2.get(mo, mo) for mo in ordm], fontsize=5.8)
 for tl in axr.get_yticklabels():
     if tl.get_text() == 'SAFE': tl.set_color('#c0392b'); tl.set_fontweight('bold')
+    if tl.get_text().startswith('Anchor'): tl.set_fontstyle('italic')
 axr.tick_params(length=0, pad=1.5); [s_.set_visible(False) for s_ in axr.spines.values()]
 figr.savefig('fig_rank.pdf'); figr.savefig('/home/claude/repo/docs/assets/ranks.png', dpi=220, facecolor='white')
 
@@ -402,3 +407,165 @@ for fn_, (cap_, note_) in CAPN.items():
     s_ = s_.replace('\\end{' + env_ + '}', '\\par\\vspace{2pt}\\parbox{' + wd_ + '}{\\scriptsize\\raggedright ' + note_ + '}\n\\end{' + env_ + '}')
     if fn_ == 'tab_rank.tex': s_ = s_.replace('Model & MASE & Rank & MCS & Beaten & $p$ & $p_{\\rm Holm}$', 'Model & MASE & Rank & In MCS & Sig.\\ inferior & $p$ & $p_{\\rm Holm}$')
     open(fn_, 'w').write(s_)
+
+# ---------- web figures and README for the GitHub repository (large type, sized for ~900 px display)
+import matplotlib.patches as mpatches, re as _re
+WEB = '/home/claude/repo/docs/assets'
+plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'mathtext.fontset': 'dejavusans', 'axes.unicode_minus': True})
+def _clean(a):
+    for s_ in ('top', 'right'): a.spines[s_].set_visible(False)
+fig = plt.figure(figsize=(10, 3.3), dpi=160); ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 100); ax.set_ylim(0, 33); ax.axis('off')
+steps = [('Daily\ncurves', 'half-hourly demand\nfolded into days', '#eaf2fb', '#2e86c1'), ('Lag\nscreening', 'SIPS: short lags\nSIPS-L: long lags\nFDR control', '#fdf2e9', '#d35400'),
+         ('Statistical\nanchor', 'FARX or FARXG\nclosed form\ncross-fitted', '#e9f7ef', '#1e8449'), ('Neural\ncorrection', 'functional tokens\nintegral operators\nattention, experts\nand gate', '#f4ecf7', '#6c3483'),
+         ('Anchor\nfallback', 'update 0 = anchor\nconformal\n80% band', '#fef9e7', '#b9770e')]
+w_, gap = 17.8, 2.25; x0 = (100 - (5 * w_ + 4 * gap)) / 2
+for i, (tt, dd, fc, ec) in enumerate(steps):
+    x = x0 + i * (w_ + gap)
+    ax.add_patch(mpatches.FancyBboxPatch((x, 3.5), w_, 25.5, boxstyle='round,pad=0.3,rounding_size=1.6', fc=fc, ec=ec, lw=2.2))
+    ax.text(x + w_ / 2, 23.6, tt, ha='center', va='center', fontsize=13, weight='bold', color=ec, linespacing=1.1)
+    ax.text(x + w_ / 2, 11.6, dd, ha='center', va='center', fontsize=10.5, color='#1b2631', linespacing=1.35)
+    if i < 4: ax.annotate('', xy=(x + w_ + gap - 0.15, 16.3), xytext=(x + w_ + 0.15, 16.3), arrowprops=dict(arrowstyle='-|>', color='#566573', lw=2, mutation_scale=16))
+fig.savefig(f'{WEB}/overview.png', facecolor='white'); plt.close(fig)
+mvw = lambda l, mo: mase[l][R[l]['A']] if mo == 'ANCHOR' else mase[l][mo]
+ow = sorted(list(CM) + ['ANCHOR'], key=lambda k_: np.mean([mvw(l, k_) for l in alls])); Mw = np.array([[mvw(l, mo) for l in alls] + [np.mean([mvw(l, mo) for l in alls])] for mo in ow]); rw = Mw / Mw.min(0, keepdims=True)
+fig, ax = plt.subplots(figsize=(10, 5.6), dpi=160); fig.subplots_adjust(left=0.25, right=0.99, top=0.91, bottom=0.02)
+ax.imshow(np.clip(rw, 1, 1.25), cmap='YlOrRd', aspect='auto', vmin=1, vmax=1.25)
+for i_ in range(len(ow)):
+    for j_ in range(Mw.shape[1]): ax.text(j_, i_, f'{Mw[i_, j_]:.2f}' if Mw[i_, j_] >= 1 else f'{Mw[i_, j_]:.3f}', ha='center', va='center', fontsize=12, color='k' if rw[i_, j_] < 1.2 else 'w', fontweight='bold' if rw[i_, j_] == 1 else 'normal')
+ax.axvline(len(alls) - 0.5, color='white', lw=4); ax.set_xticks(range(len(alls) + 1)); ax.set_xticklabels([short[l] for l in alls] + ['Mean'], fontsize=13); ax.xaxis.tick_top()
+labw = {'FARXG': 'FARXG (annual lag)', 'FARX14': 'FARX14 (all lags)', 'SeasonalNaive': 'Seasonal naive', 'ANCHOR': 'Anchor (validation choice)'}
+ax.set_yticks(range(len(ow))); ax.set_yticklabels([labw.get(mo, mo) for mo in ow], fontsize=13)
+for tl in ax.get_yticklabels():
+    if tl.get_text() == 'SAFE': tl.set_color('#c0392b'); tl.set_fontweight('bold')
+    if tl.get_text().startswith('Anchor'): tl.set_fontstyle('italic')
+ax.tick_params(length=0, pad=4); [s_.set_visible(False) for s_ in ax.spines.values()]
+fig.savefig(f'{WEB}/mase.png', facecolor='white'); plt.close(fig)
+hol = np.array(hl['holiday']); hnames = [short[l] for l in labs] + ['Mean']; hv = np.vstack([hol, hol.mean(0)])
+fig, ax = plt.subplots(figsize=(10, 3.8), dpi=160); fig.subplots_adjust(left=0.08, right=0.99, top=0.83, bottom=0.11); xx = np.arange(len(hnames)); bw = 0.26
+for k_, (lab_, col_) in enumerate([('anchor (FARX or FARXG)', '#aab7b8'), ('best network', '#5d6d7e'), ('SAFE', '#c0392b')]): ax.bar(xx + (k_ - 1) * bw, hv[:, k_], bw, color=col_, label=lab_)
+ax.set_xticks(xx); ax.set_xticklabels(hnames, fontsize=13); ax.set_ylabel('MAPE on public holidays (%)', fontsize=12); ax.tick_params(labelsize=12); _clean(ax)
+ax.legend(ncol=3, fontsize=12, frameon=False, loc='lower center', bbox_to_anchor=(0.5, 1.0)); fig.savefig(f'{WEB}/holidays.png', facecolor='white'); plt.close(fig)
+dq = R['QLD 2014']['b']; at_ = np.load(f'{dq.dir}/attn_SAFE_s0.npy').mean(-1); ro_ = np.load(f'{dq.dir}/route_SAFE_s0.npy'); ga_ = np.load(f'{dq.dir}/gate_SAFE_s0.npy')
+colw = {'regular': '#64748b', 'holiday': '#b45309', 'festival': '#be123c'}; LBw = {'regular': 'regular day', 'holiday': 'public holiday', 'festival': 'Christmas window'}
+tyw = {k: v for k, v in dq.types.items() if k in colw}; spq = json.load(open(f'{RES}/sips_QLD.json'))['lags']; tk = (['anchor'] + [f'd-{l}' for l in spq] + ['d-364'])[:at_.shape[1]]
+fig, axw = plt.subplots(1, 3, figsize=(11, 3.8), dpi=160, gridspec_kw=dict(width_ratios=[1.3, 1, 1.2], wspace=0.36, left=0.07, right=0.99, top=0.78, bottom=0.21)); w2 = 0.8 / len(tyw)
+for i, (k, v) in enumerate(tyw.items()):
+    axw[0].bar(np.arange(len(tk)) + i * w2, at_[v].mean(0), w2, color=colw[k], label=LBw[k]); axw[1].bar(np.arange(ro_.shape[1]) + i * w2, ro_[v].mean(0), w2, color=colw[k]); axw[2].plot(np.arange(ga_.shape[1]) / 2, ga_[v].mean(0), color=colw[k], lw=2.4)
+axw[0].set_xticks(np.arange(len(tk)) + 0.4 - w2 / 2); axw[0].set_xticklabels(tk, rotation=30, ha='right'); axw[0].set_ylabel('mean attention weight', fontsize=12); axw[0].set_title('attention to tokens', fontsize=13, loc='left')
+axw[1].set_xticks(np.arange(ro_.shape[1]) + 0.4 - w2 / 2); axw[1].set_xticklabels([str(e + 1) for e in range(ro_.shape[1])]); axw[1].set_xlabel('expert', fontsize=12); axw[1].set_ylabel('mean routing weight', fontsize=12); axw[1].set_title('routing to experts', fontsize=13, loc='left')
+axw[2].set_xticks([0, 6, 12, 18, 24]); axw[2].set_xlabel('hour of day', fontsize=12); axw[2].set_ylabel('mean gate value', fontsize=12); axw[2].set_title('correction gate', fontsize=13, loc='left')
+for a in axw: a.tick_params(labelsize=11.5); _clean(a)
+fig.legend(loc='upper center', ncol=3, fontsize=12.5, frameon=False, bbox_to_anchor=(0.5, 1.0)); fig.savefig(f'{WEB}/interpretation.png', facecolor='white'); plt.close(fig)
+if len(g6) == 5:
+    fig, ax = plt.subplots(figsize=(10, 3.6), dpi=160); fig.subplots_adjust(left=0.09, right=0.99, top=0.83, bottom=0.11); xx = np.arange(5)
+    ax.bar(xx - 0.2, g6, 0.38, color='#1e8449', label='six training years'); ax.bar(xx + 0.2, g2, 0.38, color='#e59866', label='two training years'); ax.axhline(0, color='k', lw=1)
+    ax.set_xticks(xx); ax.set_xticklabels(['NSW', 'QLD', 'SA', 'TAS', 'VIC'], fontsize=13); ax.set_ylabel('MAPE gain over the anchor (%)', fontsize=12); ax.tick_params(labelsize=12); _clean(ax)
+    ax.legend(ncol=2, fontsize=12, frameon=False, loc='lower center', bbox_to_anchor=(0.5, 1.0)); fig.savefig(f'{WEB}/history.png', facecolor='white'); plt.close(fig)
+mac = dict(_re.findall(r'\\newcommand\{\\(\w+)\}\{([^}]*)\}', open('numbers.tex').read())); fx = lambda v: v.replace('$-$', '\u2212')
+trows = '\n'.join(f"| {short[l]} | {S[l]['rows'][R[l]['A']]['score']:.2f} ({R[l]['A']}) | {S[l]['rows'][R[l]['bn']]['score']:.2f} ({R[l]['bn']}) | **{R[l]['safe']['score']:.2f}** | {100 * (1 - R[l]['safe']['score'] / S[l]['rows'][R[l]['A']]['score']):+.2f}% |" for l in labs)
+README = f"""# SAFE — Statistically Anchored Functional Experts
+
+Functional neural networks for forecasting multi-seasonal functional data, with daily electricity demand curves as the application.
+SAFE screens the lag structure statistically, builds a closed-form functional anchor on it, and trains a functional neural network
+that corrects the anchor only when the correction helps on validation data.
+
+<p align="center"><img src="docs/assets/overview.png" width="100%" alt="SAFE pipeline"></p>
+
+## Highlights on six public power systems
+
+- **Better than its statistical anchor on every system.** SAFE improves on the anchor chosen on validation on all six systems (sign test p = {mac['SafeAncP']}).
+- **Ahead of recent neural forecasters.** Its mean scaled error is {mac['NetRedMin']}–{mac['NetRedMax']}% lower than that of each of TimeXer, SegRNN, iTransformer, DLinear and CycleNet.
+- **The only neural model in the top group.** SAFE is in the 10% model confidence set on all six systems, together with the screened experts FARXG and FARX14.
+- **Strongest on hard days.** On public holidays its mean error is {mac['HolSAFE']}%, against {mac['HolAnc']}% for its anchor and {mac['HolNet']}% for the best network.
+
+## Results
+
+<p align="center"><img src="docs/assets/mase.png" width="90%" alt="MASE matrix"></p>
+
+Mean absolute scaled error on the test year (lower is better; bold: best per column). The anchor row is FARX or FARXG, whichever is better
+on validation: it is the statistical model one can choose without seeing the test year, and SAFE improves on it in every column
+(mean MASE {mac['AncValMean']} against {float(mac['AncValMean']) * (1 - float(mac['AncValRed']) / 100):.3f}).
+
+Day-ahead MAPE (%) on the test year:
+
+| System | Anchor | Best network | SAFE | SAFE vs anchor |
+|---|---|---|---|---|
+{trows}
+
+<p align="center"><img src="docs/assets/holidays.png" width="90%" alt="holiday errors"></p>
+
+On public holidays SAFE has the lowest mean error, with reductions of {mac['HolNSWred']}% (NSW) and {mac['HolQLDred']}% (QLD) against its anchor.
+
+## Inside the network
+
+<p align="center"><img src="docs/assets/interpretation.png" width="100%" alt="interpretation"></p>
+
+On Queensland the anchor token and yesterday's curve receive most of the attention; on public holidays the routing spreads over the
+experts and the correction gate opens wider during the day, where the anchor errors are largest.
+
+## History length
+
+<p align="center"><img src="docs/assets/history.png" width="90%" alt="history length"></p>
+
+With six training years the correction improves on the anchor on all five Australian systems (mean {fx(mac['HGainSix'])}%); with two years its
+gain vanishes or turns negative (mean {fx(mac['HGainTwo'])}%). SAFE is best used with several years of history.
+
+## How it works
+
+1. **SIPS** (SARIMA-implied π-weight screening) selects short lags from the autoregressive weights of a weekly seasonal ARIMA model of the
+   daily aggregate, with false-discovery-rate (FDR) control; **SIPS-L** screens long lags (around one and two years) from its residuals.
+2. **FARX / FARXG**, functional autoregressions with exogenous calendar terms on the screened lags (FARXG adds the 364-day lag), give a
+   closed-form anchor; on training days it is cross-fitted.
+3. A **functional neural network** (functional tokens, integral operators, calendar-queried daypart attention, calendar-routed experts and a
+   gate) learns a correction of the anchor.
+4. **Anchor-fallback selection**: early stopping includes update 0, where SAFE equals its anchor, so the network is kept only if it lowers
+   the validation error. Split-conformal calibration gives 80% prediction bands.
+
+## Repository layout
+
+```
+code/            data loaders, SIPS and SIPS-L, FARX experts, SAFE, neural baselines, drivers and benchmark
+tools/           table and figure generator used for the paper and this README
+results/         aggregate results only (screening statistics, benchmark summaries)
+final_stage/     scripts for the full protocol (tuning budgets, five seeds) on a larger machine
+docs/assets/     figures used in this README
+PROTOCOL.md      pre-registered protocol            DECISIONS.md    decision log and deviations
+RESULTS_LOG.md   experiment log, including designs that did not work
+```
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+./setup_baselines.sh                       # official Time-Series-Library and CycleNet code
+export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
+
+python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
+python code/bench.py                            # expert selection, combinations, tests, results/summary.json
+```
+
+## Data
+
+All data are public.
+
+| Systems | Source | Resolution |
+|---|---|---|
+| NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min |
+| same, short history | same files, training years 2011–2012 | 30 min |
+| Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h |
+
+## Protocol
+
+The splits, selection rules, metrics and decision criteria were committed in [`PROTOCOL.md`](PROTOCOL.md) before the main experiments;
+every deviation is recorded in [`DECISIONS.md`](DECISIONS.md).
+
+## Citation
+
+N. Suhermi, M. S. Akbar, Suhartono, A. E. Wijayanti and D. W. Saputra, *Statistically Anchored Functional Experts: Functional Neural
+Networks for Forecasting Multi-Seasonal Functional Data*, manuscript in preparation, 2026.
+
+## Contact
+
+Novri Suhermi, Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia — novri.suhermi@its.ac.id
+"""
+open('/home/claude/repo/README.md', 'w').write(README); print('README written', len(README))

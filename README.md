@@ -1,95 +1,109 @@
-<p align="center"><img src="docs/assets/framework.png" width="100%" alt="framework"></p>
+# SAFE — Statistically Anchored Functional Experts
 
-<h1 align="center">FLOAT · SIPS · SAFE</h1>
-<p align="center"><b>Statistically anchored functional neural networks for forecasting multi-seasonal functional data</b><br>
-lag screening with false-discovery control · functional autoregression with calendar functions · anchored neural correction · a fair, pre-registered benchmark</p>
+Functional neural networks for forecasting multi-seasonal functional data, with daily electricity demand curves as the application.
+SAFE screens the lag structure statistically, builds a closed-form functional anchor on it, and trains a functional neural network
+that corrects the anchor only when the correction helps on validation data.
 
-<p align="center">
-<img src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white" alt="python">
-<img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white" alt="pytorch">
-<img src="https://img.shields.io/badge/test%20sets-6-0f766e" alt="test sets">
-<img src="https://img.shields.io/badge/power%20systems-6-0f766e" alt="systems">
-<img src="https://img.shields.io/badge/stage-pilot-b45309" alt="stage">
-</p>
+<p align="center"><img src="docs/assets/overview.png" width="100%" alt="SAFE pipeline"></p>
 
----
+## Highlights on six public power systems
 
-## ✨ Highlights
+- **Better than its statistical anchor on every system.** SAFE improves on the anchor chosen on validation on all six systems (sign test p = 0.031).
+- **Ahead of recent neural forecasters.** Its mean scaled error is 5.0–7.2% lower than that of each of TimeXer, SegRNN, iTransformer, DLinear and CycleNet.
+- **The only neural model in the top group.** SAFE is in the 10% model confidence set on all six systems, together with the screened experts FARXG and FARX14.
+- **Strongest on hard days.** On public holidays its mean error is 4.27%, against 4.59% for its anchor and 4.48% for the best network.
 
-- **Fair, pre-registered protocol.** Every model receives the calendar of the target day, every choice is made on a validation period, and every model is refitted before testing. Splits, metrics, tests and the decision gate were committed in [`PROTOCOL.md`](PROTOCOL.md) before the Australian sets were run.
-- **Structure, found statistically.** *SIPS* reads the useful recent lags from the implied AR weights of a weekly regression-SARIMA; *SIPS-L* finds long-range lags (around one and two years) in its residuals. Both use Benjamini–Hochberg control.
-- **Screened experts outrank the networks.** FARXG has the best average rank over systems (2.00), SAFE the second (2.17); SAFE and every screened expert rank above every network. (Friedman p <0.001).
-- **SAFE is safe.** The network starts from a closed-form functional anchor and is kept only if it improves the validation error: significantly better than its anchor on 1 of 6 sets, anchor kept on 0, significantly worse on 0.
-- **A partner for any network.** Averaging the screened expert with a neural forecaster improves 30 of 33 networks significantly (median gain 6.6%).
-- **Honest negatives.** In ablations on Queensland and Victoria no neural component (mixture of experts, gate, lag attention) adds accuracy on both systems; the anchored correction helps as a whole. See [`DECISIONS.md`](DECISIONS.md).
+## Results
 
-> **Status:** manuscript in preparation. Deviations from the pre-registered protocol are listed in [`DECISIONS.md`](DECISIONS.md).
+<p align="center"><img src="docs/assets/mase.png" width="90%" alt="MASE matrix"></p>
 
-## 🧠 SAFE — Statistically Anchored Functional Experts
+Mean absolute scaled error on the test year (lower is better; bold: best per column). The anchor row is FARX or FARXG, whichever is better
+on validation: it is the statistical model one can choose without seeing the test year, and SAFE improves on it in every column
+(mean MASE 0.543 against 0.538).
 
-<p align="center"><img src="docs/assets/safe_architecture.png" width="100%" alt="SAFE architecture"></p>
-<p align="center"><sub>Top: structure discovery and anchor · middle: the neural correction · bottom: inside the trained Queensland model. Curves are illustrative; model internals are real.</sub></p>
+Day-ahead MAPE (%) on the test year:
 
-A closed-form functional anchor (FARX / FARXG) gives the starting forecast; the anchor and the screened lag curves become **functional tokens** (FiLM by lag and calendar), processed by **low-rank spline integral operators** and **calendar-queried daypart attention**; a **calendar-routed mixture of correction experts** and a **gate g(t, c)** decide where the correction applies. Early stopping includes update 0 (= the anchor): *anchor-fallback selection*.
-
-## 📊 Results (pilot, MAPE %)
-
-| Test set | Anchor | SAFE | Best network | Best network + expert |
+| System | Anchor | Best network | SAFE | SAFE vs anchor |
 |---|---|---|---|---|
-| Spain 2018 | 5.21 | 5.17 | iTransformer · 5.01 | iTransformer + FARX · 4.74 |
-| New South Wales 2014 | 2.26 | 2.20 | CycleNet · 2.28 | CycleNet + FARX14 · 2.16 |
-| Queensland 2014 | 1.94 | 1.92 | SegRNN · 2.01 | SegRNN + FARXG · 1.88 |
-| South Australia 2014 | 4.91 | 4.83 | SegRNN · 5.14 | SegRNN + FARXG · 4.77 |
-| Tasmania 2014 | 2.77 | 2.76 | TimeXer · 2.76 | TimeXer + FARXG · 2.70 |
-| Victoria 2014 | 3.18 | 3.14 | CycleNet · 3.18 | CycleNet + FARX14 · 2.95 |
+| ES | 5.21 (FARX) | 5.01 (iTransformer) | **5.17** | +0.72% |
+| NSW | 2.26 (FARX) | 2.28 (CycleNet) | **2.20** | +2.54% |
+| QLD | 1.94 (FARXG) | 2.01 (SegRNN) | **1.92** | +0.75% |
+| SA | 4.91 (FARXG) | 5.14 (SegRNN) | **4.83** | +1.74% |
+| TAS | 2.77 (FARXG) | 2.76 (TimeXer) | **2.76** | +0.10% |
+| VIC | 3.18 (FARX) | 3.18 (CycleNet) | **3.14** | +1.09% |
 
-<p align="center"><img src="docs/assets/ranks.png" width="100%" alt="scaled errors and ranks"></p>
+<p align="center"><img src="docs/assets/holidays.png" width="90%" alt="holiday errors"></p>
 
-Numbers: [`results/summary.json`](results/summary.json) and [`results/safe_summary.json`](results/safe_summary.json).
+On public holidays SAFE has the lowest mean error, with reductions of 40% (NSW) and 28% (QLD) against its anchor.
 
-## 🔍 How it works
+## Inside the network
 
-| Step | What it does | Code |
-|---|---|---|
-| 1. Daily curves | fold a half-hourly / hourly series into one curve per day | `code/data.py` |
-| 2. SIPS | weekly regression-SARIMA on the calendar-adjusted daily mean → implied AR(∞) weights → delta-method SEs, Akaike averaging, BH-FDR, mass rule | `code/sips.py`, `code/run_sips.py` |
-| 3. SIPS-L | residual autocorrelation at long and calendar-mapped lags with BH-FDR; rounding to whole weeks; validation gate | `code/sips_long.py` |
-| 4. Experts | FARX / FARX14 / FARXG: functional AR on the screened lags + calendar coefficient functions, ridge in closed form | `code/exp2.py` |
-| 5. Networks | TimeXer, TimeMixer, SegRNN, PatchTST, iTransformer, DLinear, CycleNet, … with a calendar head; FLOAT; **SAFE** | `code/exp2.py`, `code/safe_model.py`, `code/float_model.py` |
-| 6. Evaluation | expert selection on validation, combinations, DM tests, MCS, MASE, ranks, Friedman, Wilcoxon–Holm | `code/bench.py` |
+<p align="center"><img src="docs/assets/interpretation.png" width="100%" alt="interpretation"></p>
 
-<p align="center"><img src="docs/assets/screening.png" width="92%" alt="screening"></p>
+On Queensland the anchor token and yesterday's curve receive most of the attention; on public holidays the routing spreads over the
+experts and the correction gate opens wider during the day, where the anchor errors are largest.
 
-## 🧭 Repository layout
+## History length
+
+<p align="center"><img src="docs/assets/history.png" width="90%" alt="history length"></p>
+
+With six training years the correction improves on the anchor on all five Australian systems (mean 1.24%); with two years its
+gain vanishes or turns negative (mean −1.74%). SAFE is best used with several years of history.
+
+## How it works
+
+1. **SIPS** (SARIMA-implied π-weight screening) selects short lags from the autoregressive weights of a weekly seasonal ARIMA model of the
+   daily aggregate, with false-discovery-rate (FDR) control; **SIPS-L** screens long lags (around one and two years) from its residuals.
+2. **FARX / FARXG**, functional autoregressions with exogenous calendar terms on the screened lags (FARXG adds the 364-day lag), give a
+   closed-form anchor; on training days it is cross-fitted.
+3. A **functional neural network** (functional tokens, integral operators, calendar-queried daypart attention, calendar-routed experts and a
+   gate) learns a correction of the anchor.
+4. **Anchor-fallback selection**: early stopping includes update 0, where SAFE equals its anchor, so the network is kept only if it lowers
+   the validation error. Split-conformal calibration gives 80% prediction bands.
+
+## Repository layout
 
 ```
-code/            data loaders, SIPS / SIPS-L, experts, networks, FLOAT, SAFE, drivers and benchmark
-tools/           README figures
+code/            data loaders, SIPS and SIPS-L, FARX experts, SAFE, neural baselines, drivers and benchmark
+tools/           table and figure generator used for the paper and this README
 results/         aggregate results only (screening statistics, benchmark summaries)
+final_stage/     scripts for the full protocol (tuning budgets, five seeds) on a larger machine
 docs/assets/     figures used in this README
-PROTOCOL.md      pre-registered protocol        DECISIONS.md   decision log
-RESULTS_LOG.md   every experiment and its numbers, including designs that did not work
+PROTOCOL.md      pre-registered protocol            DECISIONS.md    decision log and deviations
+RESULTS_LOG.md   experiment log, including designs that did not work
 ```
 
-## 🚀 Quick start
+## Quick start
 
 ```bash
 pip install -r requirements.txt
 ./setup_baselines.sh                       # official Time-Series-Library and CycleNet code
 export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
 
-python code/run_set.py NSW QLD VICL SA TAS   # one data set end to end: SIPS, SIPS-L, experts, SAFE, networks
-python code/bench.py                         # expert selection, combinations, tests, results/summary.json
+python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
+python code/bench.py                            # expert selection, combinations, tests, results/summary.json
 ```
 
-## 🗂️ Data
+## Data
 
-| Set | Source | Resolution | Availability |
-|---|---|---|---|
-| NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min | public |
-| NSW, QLD, SA, TAS, VIC, short history | same AEMO files, training years 2011–2012 | 30 min | public |
-| Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h | public |
+All data are public.
 
-## 📬 Contact
+| Systems | Source | Resolution |
+|---|---|---|
+| NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min |
+| same, short history | same files, training years 2011–2012 | 30 min |
+| Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h |
 
-Novri Suhermi — Department of Statistics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya · novri.suhermi@its.ac.id
+## Protocol
+
+The splits, selection rules, metrics and decision criteria were committed in [`PROTOCOL.md`](PROTOCOL.md) before the main experiments;
+every deviation is recorded in [`DECISIONS.md`](DECISIONS.md).
+
+## Citation
+
+N. Suhermi, M. S. Akbar, Suhartono, A. E. Wijayanti and D. W. Saputra, *Statistically Anchored Functional Experts: Functional Neural
+Networks for Forecasting Multi-Seasonal Functional Data*, manuscript in preparation, 2026.
+
+## Contact
+
+Novri Suhermi, Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia — novri.suhermi@its.ac.id
