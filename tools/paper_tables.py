@@ -711,7 +711,8 @@ g2 = [100 * (1 - MAS[l]['SCOMB'] / MAS[l]['COMB']) for l in cols]
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SCombBeatsComb=str(sw_), SCombSigComb=str(ss_), SCombBeatsSafe=str(sa_w), SCombSigSafe=str(sa_s), SCombGain=f'{np.mean(g2):.1f}', SCombMean=f'{mm("SCOMB"):.3f}', CombMeanM=f'{mm("COMB"):.3f}').items()))
 print('SCOMB', dict(beats_comb=sw_, sig=ss_, beats_safe=sa_w, sig_safe=sa_s, gain_vs_comb=np.round(g2, 1).tolist(), means={k: round(mm(k), 3) for k in ['ANC', 'SAFE', 'COMB', 'SCOMB', 'FARXG', 'FARX14G', 'CORR-lin']}))
 
-# wrap tab_by to the column width of the Computer Society template
-_tb = open('tab_by.tex').read()
-if 'resizebox' not in _tb:
-    _i, _j = _tb.find('\\begin{tabular}'), _tb.find('\\end{tabular}') + len('\\end{tabular}'); open('tab_by.tex', 'w').write(_tb[:_i] + '\\resizebox{\\columnwidth}{!}{' + _tb[_i:_j] + '}' + _tb[_j:])
+# wrap tab_by and tab_abl to the column width of the Computer Society template
+for _fn in ['tab_by.tex', 'tab_abl.tex']:
+  _tb = open(_fn).read()
+  if 'resizebox' not in _tb:
+    _i, _j = _tb.find('\\begin{tabular}'), _tb.find('\\end{tabular}') + len('\\end{tabular}'); open(_fn, 'w').write(_tb[:_i] + '\\resizebox{\\columnwidth}{!}{' + _tb[_i:_j] + '}' + _tb[_j:])
