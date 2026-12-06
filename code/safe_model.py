@@ -3,7 +3,7 @@
 The network starts from a closed-form statistical anchor (the screened functional expert) and learns a gated,
 calendar-routed correction from functional tokens of the anchor and of the screened lag curves (short and long range):
   tokens  -> FiLM(lag, calendar) -> functional integral-operator encoder (FLOAT blocks)
-          -> calendar-queried daypart attention over tokens -> calendar FiLM -> functional decoder
+          -> calendar-queried time-of-day attention over tokens -> calendar FiLM -> functional decoder
           -> mixture of correction experts routed by the target-day calendar
   output  = anchor + g(t, c) * correction * scale,   with quantile offsets for a central prediction interval.
 """
@@ -25,7 +25,7 @@ class SAFE(nn.Module):
         self.film_in = nn.Linear(c, 2 * c)
         self.enc = nn.ModuleList([OpBlock(c, B, rank, drop, True) for _ in range(n_enc)])
         cen = torch.linspace(0, 1, nb); hc = (torch.arange(heads) + 0.5) / heads
-        self.Cg = nn.Parameter(-((cen[:, None] - hc[None]) ** 2) / (2 * 0.12 ** 2))          # daypart gates g_h(t)
+        self.Cg = nn.Parameter(-((cen[:, None] - hc[None]) ** 2) / (2 * 0.12 ** 2))          # time-of-day weights g_h(t)
         self.q0 = nn.Parameter(torch.zeros(c)); self.Wq = nn.Parameter(torch.randn(heads, c, c) / math.sqrt(c))
         self.Wk = nn.Parameter(torch.randn(heads, 2 * c, c) / math.sqrt(2 * c)); self.beta = nn.Parameter(torch.ones(heads))
         self.Wv = nn.Linear(c, c); self.Wo = nn.Linear(c, c); self.film_out = nn.Linear(c, 2 * c)

@@ -56,3 +56,8 @@
 - 2026-12-06 D17. Repository aligned with the manuscript: README rewritten; the roadmap, the revision results log, scripts not
   used in the paper and the East Java and vic_elec result files removed; results/summary.json and results/sips_long.json keep
   the six public systems; the foundation-model check (D14, D16) moved to audit/foundation_models/. Repository renamed to safe.
+- 2026-12-06 D18. Terminology and references, no change to models, code paths or results: "daypart attention" renamed
+  "time-of-day attention" (the term "daypart" comes from broadcasting and is not used in the load-forecasting or ML
+  literature) in the manuscript, Fig. 1, README and code comments; the anchor is related to the anchor boxes of Faster
+  R-CNN (Ren et al., IEEE TPAMI 2017), calendar-specialised experts to Devaine et al. (Machine Learning 2013), and
+  non-inferiority to the FDA guidance of November 2016. PROTOCOL.md is unchanged.

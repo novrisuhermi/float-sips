@@ -125,7 +125,7 @@ for j in range(len(cols)):
     ax.plot([29.2, 33.0], [21.0, lane[j]], color=GREY, lw=0.4, zorder=1); ax.scatter([33.6], [lane[j]], s=9, color=cols[j], zorder=4)
     ax.plot([33.6, hub[0]], [lane[j], hub[1]], color=ORG, lw=1.1, alpha=0.75, solid_capstyle='round', zorder=2)
 ax.scatter([hub[0]], [hub[1]], s=70, color=ORG, zorder=5, edgecolor='white', lw=0.6)
-ax.text(39.5, 33.6, 'daypart attention', ha='center', fontsize=6.16, color=ORG, weight='bold'); ax.text(39.5, 31.9, 'query: calendar $c_d$', ha='center', fontsize=5.61, color=TXT)
+ax.text(39.5, 33.6, 'time-of-day attention', ha='center', fontsize=6.16, color=ORG, weight='bold'); ax.text(39.5, 31.9, 'query: calendar $c_d$', ha='center', fontsize=5.61, color=TXT)
 calicon(43.9, 23.0, 0.8)
 lay = [(50.0, 5), (54.0, 6), (58.0, 5)]; P = [[(x, y) for y in np.linspace(13.5, 26.5, n)] for x, n in lay]
 for a_, b_ in zip(P[:-1], P[1:]):

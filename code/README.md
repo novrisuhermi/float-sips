@@ -9,7 +9,7 @@ Python 3.12 and PyTorch 2.x; a CPU is sufficient. The neural baselines use the o
 | `sips.py`, `run_sips.py` | SIPS: weekly regression-SARIMA of the daily aggregate, AR(∞) π-weights with delta-method standard errors, Benjamini–Hochberg FDR control; writes `sips_<SYSTEM>.json` |
 | `sips_long.py` | SIPS-L: residual autocorrelations at 357, 364, 365, 371 and 728 days with FDR control and the validation gate |
 | `exp2.py` | the statistical experts FARX, FARXG and FARX14 (functional autoregressions with calendar coefficient functions, ridge, closed form, cross-fitting) and SAFE |
-| `safe_model.py`, `float_model.py` | the SAFE network: functional tokens with FiLM, low-rank spline integral operators, calendar-queried daypart attention, calendar-routed experts, gate and quantile offsets |
+| `safe_model.py`, `float_model.py` | the SAFE network: functional tokens with FiLM, low-rank spline integral operators, calendar-queried time-of-day attention, calendar-routed experts, gate and quantile offsets |
 | `exp.py` | common training and evaluation protocol and the neural baselines (TimeXer, SegRNN, iTransformer, DLinear, CycleNet) with the calendar head |
 | `run_set.py` | one system end to end: SIPS, SIPS-L, experts, anchor choice on validation, SAFE and the baselines |
 | `bench.py`, `post.py` | expert selection, combinations, Diebold–Mariano tests, model confidence sets and `results/summary.json` |

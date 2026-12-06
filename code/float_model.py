@@ -6,8 +6,8 @@ Output : the target-day curve X_d(t) on the m-point grid.
 Layers : (i)  lifting + calendar/lag FiLM conditioning of every functional lag token,
          (ii) functional kernel operator (FKO) blocks  v(t) <- v(t) + F( W v(t) + int k(t,s) v(s) ds )
               with low-rank spline kernels k(t,s) = sum_r phi_r(t) A_r psi_r(s)  (cumulative effects),
-         (iii) daypart lag attention: H heads with smooth partition-of-unity gates g_h(t); head h pools
-              each token over its daypart, a target-day calendar query scores the lags
+         (iii) time-of-day lag attention: H heads with smooth partition-of-unity weights g_h(t); head h pools
+              each token over its time-of-day segment, a target-day calendar query scores the lags
               (plus the SIPS prior log-weight), and the attended functions are recombined through g_h(t),
          (iv) target-day FKO decoder and pointwise projection,
          (v)  linear functional autoregressive path  alpha(t) + sum_l int beta_l(t,s) X_{d-l}(s) ds.
@@ -83,7 +83,7 @@ class FLOAT(nn.Module):
         self.lag_mod = nn.Embedding(7, c); self.lag_wk = nn.Embedding(4 if long_lags else 3, c)
         self.film_in = nn.Linear(c, 2 * c)
         self.enc = nn.ModuleList([OpBlock(c, B, rank, drop, use_fko) for _ in range(n_enc)])
-        # daypart gates g_h(t) = softmax_h(B C_g); initialised to tile the day
+        # time-of-day weights g_h(t) = softmax_h(B C_g); initialised to tile the day
         cen = torch.linspace(0, 1, nb)
         hc = (torch.arange(heads) + 0.5) / heads
         self.Cg = nn.Parameter(-((cen[:, None] - hc[None]) ** 2) / (2 * 0.12 ** 2))
@@ -149,7 +149,7 @@ class FLOAT(nn.Module):
         val = self.Wv(v)                                   # (b,K,m,c)
         if self.use_attn:
             rho = G / G.sum(0, keepdim=True)
-            s = torch.einsum('bkmc,mh->bkhc', v, rho)      # daypart token summaries
+            s = torch.einsum('bkmc,mh->bkhc', v, rho)      # time-of-day token summaries
             q = torch.einsum('bc,hcd->bhd', zt + self.q0, self.Wq)
             kk = torch.einsum('bkhc,hcd->bkhd', torch.cat([s, z[:, :, None].expand(b, K, self.H, self.c)], -1), self.Wk)
             logit = torch.einsum('bhd,bkhd->bkh', q, kk) / math.sqrt(self.dk)

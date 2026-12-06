@@ -527,7 +527,7 @@ gain vanishes or turns negative (mean {fx(mac['HGainTwo'])}%). SAFE is best used
    daily aggregate, with false-discovery-rate (FDR) control; **SIPS-L** screens long lags (around one and two years) from its residuals.
 2. **FARX / FARXG**, functional autoregressions with exogenous calendar terms on the screened lags (FARXG adds the 364-day lag), give a
    closed-form anchor; on training days it is cross-fitted.
-3. A **functional neural network** (functional tokens, integral operators, calendar-queried daypart attention, calendar-routed experts and a
+3. A **functional neural network** (functional tokens, integral operators, calendar-queried time-of-day attention, calendar-routed experts and a
    gate) learns a correction of the anchor.
 4. **Anchor-fallback selection**: early stopping includes update 0, where SAFE equals its anchor, so the network is kept only if it lowers
    the validation error. Split-conformal calibration gives 80% prediction bands.
