@@ -348,6 +348,16 @@ for lab in labs:
         PW[mo]['beaten'] += int(any(dm_test(LL[o_], LL[mo])[1] < 0.05 and LL[o_].mean() < LL[mo].mean() for o_ in CM if o_ != mo))
 print('ROBUST', {mo: (PW[mo]['mcs'], PW[mo]['beaten']) for mo in CM})
 
+# ---------- fair combination: expert averaged with the network chosen on validation, against SAFE
+cb_w, cb_s = 0, 0
+for lab in labs:
+    b_ = R[lab]['b']; E_ = S[lab]['expert']; fe_, ve_ = b_.load(E_), b_.load(E_, 'vpred'); res_ = []
+    for X in ['TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']:
+        fx_, vx_ = b_.load(X), b_.load(X, 'vpred')
+        if fx_ is not None and vx_ is not None: res_.append((float(((0.5 * (ve_ + vx_) - b_.yvz) ** 2).mean()), 0.5 * (fe_ + fx_)))
+    cv_ = min(res_, key=lambda r_: r_[0])[1]; lc_, ls_ = b_.daily(cv_), mdaily(b_, seeds(b_, 'SAFE'))
+    cb_w += b_.metrics(cv_)['score'] < R[lab]['safe']['score']; cb_s += dm_test(ls_, lc_)[1] < 0.05 and lc_.mean() < ls_.mean()
+open('numbers.tex', 'a').write(f'\\newcommand{{\\CombBeatsSafe}}{{{cb_w}}}\n\\newcommand{{\\CombSigSafe}}{{{cb_s}}}\n'); print('fair combination beats SAFE on', cb_w, 'significantly on', cb_s)
 # ---------- foundation models: macros; rank table with MCS and DM-beaten columns
 cleanbest = {l: min(S[l]['rows'][mo]['score'] for mo in S[l]['rows'] if mo in models and mo != 'SeasonalNaive') for l in labs}
 cleanbest = {l: min(cleanbest[l], R[l]['safe']['score']) for l in labs}
@@ -390,11 +400,11 @@ M3 = dict(HolAnc=f'{hm[0]:.2f}', HolNet=f'{hm[1]:.2f}', HolSAFE=f'{hm[2]:.2f}', 
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M3.items())); print('POS', M3)
 
 # ---------- short captions with notes under the tables
-CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'FARX, FARX14, FARXG and SAFE are introduced in this paper. Bold: best; underlined: second.'),
+CAPN = {'tab_single.tex': ('Day-ahead MAPE (\\%)', 'FARX: functional autoregression with exogenous calendar variables; FARXG: FARX with the Gregorian-year (364-day) lag; FARX14: FARX on lags 1--14. These models and SAFE are introduced in this paper. Bold: best; underlined: second.'),
         'tab_rank.tex': ('Summary over the six systems', 'MASE: mean over systems. Rank: average rank. In MCS: systems (of six) on which the model is in the 10\\% model confidence set. Sig.\\ inferior: systems on which another model is significantly more accurate (DM test, 5\\%). $p$, $p_{\\rm Holm}$: Wilcoxon signed-rank test of SAFE against the model, raw and Holm-adjusted.'),
-        'tab_comb.tex': ('Combining the screened expert with a network', 'Net$\\oplus$expert: equal-weight average of the best network and the expert. Gain: median MAPE reduction of the networks; Sig.: networks improved significantly (DM test, 5\\%).'),
-        'tab_days.tex': ('MAPE (\\%) on rare days', 'Net: best network of the system. Christmas window: the 15 days around Christmas and New Year. Bold: lowest.'),
-        'tab_horizon.tex': ('MAPE (\\%) one to seven days ahead', 'Mean over horizons of one to seven days, recursive forecasts.'),
+        'tab_comb.tex': ('Combining the screened expert with a network', 'Best net: best network on the test year (chosen ex post). Net$\\oplus$expert: equal-weight average of the expert and the best such combination. Gain: median MAPE reduction of the networks; Sig.: networks improved significantly (DM test, 5\\%).'),
+        'tab_days.tex': ('MAPE (\\%) on rare days', 'Net: best network on the test year. Christmas window: the 15 days around Christmas and New Year. Bold: lowest.'),
+        'tab_horizon.tex': ('MAPE (\\%) one to seven days ahead', 'Mean over horizons of one to seven days, recursive forecasts. Best net and Net$\\oplus$expert: best on the test year, as in Table~\\ref{tab:comb}.'),
         'tab_pi.tex': ('Central 80\\% prediction intervals', 'Cov.: empirical coverage (\\%); width: mean width relative to the load (\\%).'),
         'tab_abl.tex': ('Ablation of SAFE', 'MAPE (\\%) and the training update selected on validation (0: SAFE equals its anchor).'),
         'tab_screen.tex': ('Selected lags and anchor', 'SIPS: short lags; SIPS-L: long lags (days); anchor chosen on validation, FARXG with and FARX without the 364-day lag.')}
