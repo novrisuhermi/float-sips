@@ -299,8 +299,8 @@ fmtn = lambda v: f"{int(v):,}".replace(',', '{,}')
 _rows = json.load(open(f'{RES}/cost/cost_summary.json'))['rows']; _safe = [r_['n_params'] for r_ in _rows if r_['model'] == 'SAFE']
 _hh = [r_['n_params'] for r_ in _rows if r_['system'] != 'ES' and r_['model'] != 'SAFE']; _es = sorted([r_ for r_ in _rows if r_['system'] == 'ES' and r_['model'] != 'SAFE'], key=lambda r_: r_['n_params'])
 _anc = [json.load(open(f'{RES}/{s_}_p1/info_{m_}_s0.json'))['n_params'] for s_ in ['NSW', 'QLD', 'SA', 'TAS', 'VICL', 'ES'] for m_ in ['FARX', 'FARXG'] if os.path.exists(f'{RES}/{s_}_p1/info_{m_}_s0.json')]
-cost = (f"SAFE has {fmtn(max(_safe))} parameters, fewer than any network on the five half-hourly systems ({fmtn(min(_hh))}--{fmtn(max(_hh))}); on hourly Spain only {_es[0]['model']} is smaller "
-        f"({fmtn(_es[0]['n_params'])}, against {fmtn(_es[1]['n_params'])}--{fmtn(_es[-1]['n_params'])} for the other networks). Its anchor, FARX or FARXG, is a closed-form ridge fit with {fmtn(min(_anc))}--{fmtn(max(_anc))} coefficients.")
+cost = (f"Table~\\ref{{tab:params}} lists the numbers of parameters: SAFE ({fmtn(max(_safe))}) is smaller than every network on the half-hourly systems, and on hourly Spain only {_es[0]['model']} is smaller; "
+        f"its anchor, FARX or FARXG, is a closed-form ridge fit with {fmtn(min(_anc))}--{fmtn(max(_anc))} coefficients.")
 bys = f"the SIPS lag set is unchanged on {nbysame} of {len(labs)} systems, and {nlk} of the {nl} SIPS-L discoveries remain."
 open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SensSentence=sens, CostSentence=cost, BYSentence=bys).items()))
 
@@ -352,6 +352,14 @@ for lab in labs:
         PW[mo]['beaten'] += int(any(dm_test(LL[o_], LL[mo])[1] < 0.05 and LL[o_].mean() < LL[mo].mean() for o_ in CM if o_ != mo))
 print('ROBUST', {mo: (PW[mo]['mcs'], PW[mo]['beaten']) for mo in CM})
 
+# ---------- error correlation between the expert and each network (Proposition 7)
+_rh, _lm = [], []
+for lab in labs:
+    b_ = R[lab]['b']; ee_ = (b_.load(S[lab]['expert']) - b_.yz).ravel()
+    for X in ['TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']:
+        p_ = b_.load(X)
+        if p_ is not None: en_ = (p_ - b_.yz).ravel(); _rh.append(float(np.corrcoef(ee_, en_)[0, 1])); _lm.append(float(en_.std() / ee_.std()))
+open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(CorrMin=f'{min(_rh):.2f}', CorrMax=f'{max(_rh):.2f}', CorrMed=f'{np.median(_rh):.2f}', LamMaxPct=f'{100 * max(abs(1 - x) for x in _lm):.0f}', NEqBeat=str(sum(r_ < (3 - l_ * l_) / (2 * l_) for r_, l_ in zip(_rh, _lm))), NPairsCorr=str(len(_rh))).items()))
 # ---------- fair combination: expert averaged with the network chosen on validation, against SAFE
 cb_w, cb_s = 0, 0
 for lab in labs:
@@ -560,3 +568,42 @@ All data are public.
 | Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h |
 """
 open(README_PATH, 'w').write(README); print('README written', len(README))
+
+# ---------- parameter table, hour-of-day errors on rare days, holiday comparison with the fair combination
+_pr = {}
+for r_ in _rows: _pr.setdefault(r_['model'], {})['ES' if r_['system'] == 'ES' else 'HH'] = r_['n_params']
+_ah = [json.load(open(f'{RES}/{s_}_p1/info_{m_}_s0.json'))['n_params'] for s_ in ['NSW', 'QLD', 'SA', 'TAS', 'VICL'] for m_ in ['FARX', 'FARXG'] if os.path.exists(f'{RES}/{s_}_p1/info_{m_}_s0.json')]
+_ae = [json.load(open(f'{RES}/ES_p1/info_{m_}_s0.json'))['n_params'] for m_ in ['FARX', 'FARXG'] if os.path.exists(f'{RES}/ES_p1/info_{m_}_s0.json')]
+L = [r'\begin{table}[t]\centering\caption{Number of parameters}\label{tab:params}', r'\footnotesize\setlength{\tabcolsep}{5pt}', r'\begin{tabular}{lrr}', r'\toprule', r'Model & Half-hourly & Spain \\', r'\midrule',
+     r'\textbf{SAFE} & ' + fmtn(_pr['SAFE']['HH']) + ' & ' + fmtn(_pr['SAFE']['ES']) + r' \\', r'FARX, FARXG (anchor) & ' + fmtn(min(_ah)) + '--' + fmtn(max(_ah)) + ' & ' + fmtn(min(_ae)) + '--' + fmtn(max(_ae)) + r' \\', r'\midrule']
+for mo in sorted([m_ for m_ in _pr if m_ != 'SAFE'], key=lambda m_: -_pr[m_]['HH']): L.append(f"{mo} & {fmtn(_pr[mo]['HH'])} & {fmtn(_pr[mo]['ES'])} \\\\")
+L += [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize\raggedright Half-hourly: NSW, QLD, SA, TAS and VIC ($m=48$); Spain: $m=24$. The anchor coefficients are estimated in closed form.}', r'\end{table}']
+open('tab_params.tex', 'w').write('\n'.join(L))
+prof = {k: {'holiday': [], 'regular': []} for k in ('anchor', 'net', 'SAFE')}; hc_s, hc_c = [], []
+for lab in labs:
+    b_ = R[lab]['b']; d_ = R[lab]; inv_ = lambda p: p * b_.sd + b_.mu; y_ = b_.y; m_ = y_.shape[1]
+    up = (lambda a: a) if m_ == 48 else (lambda a: np.repeat(a, 2))
+    ape = lambda p: np.abs(inv_(p) - y_) / np.abs(y_) * 100
+    for ty in ('holiday', 'regular'):
+        msk = b_.types[ty]; prof['anchor'][ty].append(up(ape(b_.load(d_['A']))[msk].mean(0))); prof['net'][ty].append(up(ape(b_.load(d_['bn']))[msk].mean(0)))
+        prof['SAFE'][ty].append(up(np.mean([ape(p)[msk].mean(0) for p in seeds(b_, 'SAFE')], 0)))
+    fe_, ve_ = b_.load(S[lab]['expert']), b_.load(S[lab]['expert'], 'vpred'); bst_ = None
+    for X in ['TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']:
+        fx_, vx_ = b_.load(X), b_.load(X, 'vpred')
+        if fx_ is not None and vx_ is not None:
+            v_ = float(((0.5 * (ve_ + vx_) - b_.yvz) ** 2).mean()); bst_ = (v_, 0.5 * (fe_ + fx_)) if bst_ is None or v_ < bst_[0] else bst_
+    hm = b_.types['holiday']; hc_c.append(float(ape(bst_[1])[hm].mean())); hc_s.append(float(np.mean([ape(p)[hm].mean() for p in seeds(b_, 'SAFE')])))
+P = {k: {ty: np.mean(v, 0) for ty, v in d.items()} for k, d in prof.items()}
+blk = lambda a, i0: float(a[i0:i0 + 12].mean())
+M5 = dict(HolMornRed=f"{100 * (1 - blk(P['SAFE']['holiday'], 12) / blk(P['anchor']['holiday'], 12)):.0f}", HolAftRed=f"{100 * (1 - blk(P['SAFE']['holiday'], 24) / blk(P['anchor']['holiday'], 24)):.0f}",
+          HolComb=f'{np.mean(hc_c):.2f}', HolSafeSeed=f'{np.mean(hc_s):.2f}', NHolSafeBeatsComb=str(sum(a < c for a, c in zip(hc_s, hc_c))))
+open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M5.items())); print('HOLIDAY macros', M5)
+plt.rcParams.update({'font.family': 'serif', 'font.serif': ['Liberation Serif', 'DejaVu Serif'], 'mathtext.fontset': 'stix', 'pdf.fonttype': 42, 'axes.unicode_minus': True})
+fig, ax = plt.subplots(1, 2, figsize=(3.5, 1.6), sharey=True, gridspec_kw=dict(wspace=0.08, left=0.11, right=0.995, top=0.8, bottom=0.22)); hh = np.arange(48) / 2
+for k, col, lw, lab_ in [('anchor', '#95a5a6', 1.2, 'anchor'), ('net', '#34495e', 1.0, 'best network'), ('SAFE', '#c0392b', 1.4, 'SAFE')]:
+    for a_, ty in zip(ax, ('holiday', 'regular')): a_.plot(hh, P[k][ty], color=col, lw=lw, label=lab_ if ty == 'holiday' else None)
+for a_, tt in zip(ax, ('(a) public holidays', '(b) regular days')):
+    a_.set_title(tt, fontsize=6.3, loc='left', pad=2); a_.set_xticks([0, 6, 12, 18, 24]); a_.set_xlabel('hour of day', fontsize=5.8, labelpad=1); a_.tick_params(labelsize=5.4, length=1.5, pad=1)
+    [a_.spines[s_].set_visible(False) for s_ in ('top', 'right')]
+ax[0].set_ylabel('MAPE (%)', fontsize=5.8, labelpad=1); fig.legend(loc='upper center', ncol=3, fontsize=5.8, frameon=False, bbox_to_anchor=(0.55, 1.0), handlelength=1.4, columnspacing=1.3)
+fig.savefig('fig_holiday.pdf'); plt.close(fig)

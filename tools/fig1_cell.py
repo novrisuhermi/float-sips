@@ -118,7 +118,7 @@ for j, (yy, nm, cc, col) in enumerate(zip(ys, names, curves, cols)):
     ax.plot([14.4, 19.0], [yy, 21.0], color=GREY, lw=0.5, zorder=1)
 ax.text(10.2, 1.2, 'FiLM by lag and calendar', ha='center', fontsize=5.83, color=TXT)
 ax.imshow(Kf, cmap='Blues', extent=(19.2, 29.2, 14.0, 28.0), aspect='auto', zorder=2); ax.add_patch(Rectangle((19.2, 14.0), 10, 14, fc='none', ec=BLU, lw=0.7, zorder=3))
-ax.text(24.2, 29.2, 'integral operator', ha='center', fontsize=6.16, color=BLU, weight='bold'); ax.text(24.2, 12.6, 'learned $|\\kappa(t,s)|$', ha='center', fontsize=5.94, color=BLU)
+ax.text(24.2, 29.2, 'integral operator', ha='center', fontsize=6.16, color=BLU, weight='bold'); ax.text(24.2, 12.6, 'learned $|\\mathcal{K}(t,s)|$', ha='center', fontsize=5.94, color=BLU)
 ax.text(24.2, 10.9, '2 blocks', ha='center', fontsize=5.72, color=TXT)
 lane = np.linspace(31.0, 9.0, len(cols)); hub = (45.0, 20.0)
 for j in range(len(cols)):
