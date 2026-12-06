@@ -607,3 +607,111 @@ for a_, tt in zip(ax, ('(a) public holidays', '(b) regular days')):
     [a_.spines[s_].set_visible(False) for s_ in ('top', 'right')]
 ax[0].set_ylabel('MAPE (%)', fontsize=5.8, labelpad=1); fig.legend(loc='upper center', ncol=3, fontsize=5.8, frameon=False, bbox_to_anchor=(0.55, 1.0), handlelength=1.4, columnspacing=1.3)
 fig.savefig('fig_holiday.pdf'); plt.close(fig)
+
+# ======================= post-review analyses (pre-submission review, 6 Dec 2026) =======================
+import pandas as _pd
+from scipy import stats as _ss
+NETS5 = ['TimeXer', 'SegRNN', 'iTransformer', 'DLinear', 'CycleNet']; SH = {'Spain 2018': 'ES', 'NSW 2014': 'NSW', 'QLD 2014': 'QLD', 'SA 2014': 'SA', 'TAS 2014': 'TAS', 'VIC-L 2014': 'VIC'}
+def _valnet(b_, base_f, base_v):
+    best_ = None
+    for X in NETS5:
+        fx_, vx_ = b_.load(X), b_.load(X, 'vpred')
+        if fx_ is None or vx_ is None: continue
+        v_ = float(((0.5 * (base_v + vx_) - b_.yvz) ** 2).mean())
+        if best_ is None or v_ < best_[0]: best_ = (v_, X, 0.5 * (base_f + fx_))
+    return best_
+ROWS = [('FARX', 'FARX'), ('FARXG', 'FARXG'), ('FARX14', 'FARX14'), ('FARX14G', 'FARX14G'), ('ANC', 'Anchor (validation choice)'), ('SAFE', r'\textbf{SAFE}'),
+        ('CORR-lin', 'Anchor + linear corrector'), ('CORR-mlp', 'Anchor + MLP corrector'), ('CORR-lgbm', 'Anchor + LightGBM corrector')] + [(x, x) for x in NETS5] + \
+       [('COMB', r'Expert $\oplus$ network'), ('SCOMB', r'SAFE $\oplus$ network'), ('SeasonalNaive', 'Seasonal naive')]
+MAS, DLY, SDS = {}, {}, {}
+for lab in labs:
+    b_ = R[lab]['b']; d_ = R[lab]; MAS[lab], DLY[lab] = {}, {}
+    sf_ = seeds(b_, 'SAFE'); ms_ = [b_.metrics(p)['mase'] for p in sf_]; MAS[lab]['SAFE'] = float(np.mean(ms_)); SDS[lab] = float(np.std(ms_, ddof=1)); DLY[lab]['SAFE'] = mdaily(b_, sf_)
+    E_ = S[lab]['expert']; c1 = _valnet(b_, b_.load(E_), b_.load(E_, 'vpred')); sm_, svm_ = np.mean(sf_, 0), np.mean(seeds(b_, 'SAFE', 'vpred'), 0); c2 = _valnet(b_, sm_, svm_)
+    preds = {'ANC': b_.load(d_['A']), 'COMB': c1[2], 'SCOMB': c2[2]}; R[lab]['valnet'] = c1[1]
+    for k, _ in ROWS:
+        if k == 'SAFE': continue
+        p_ = preds.get(k, None) if k in preds else b_.load(k)
+        if p_ is None: continue
+        MAS[lab][k] = float(b_.metrics(p_)['mase']); DLY[lab][k] = b_.daily(p_)
+CAND = [k for k, _ in ROWS if k != 'SeasonalNaive' and all(k in MAS[l] for l in labs)]
+MCS_, INF_, RK_ = {k: 0 for k in CAND}, {k: 0 for k in CAND}, {k: [] for k in CAND}
+for lab in labs:
+    pv_ = _mcs(np.stack([DLY[lab][k] for k in CAND], 1)); rk_ = _st.rankdata([MAS[lab][k] for k in CAND])
+    for i_, k in enumerate(CAND):
+        MCS_[k] += int(pv_[i_] >= 0.10); RK_[k].append(rk_[i_])
+        INF_[k] += int(any(dm_test(DLY[lab][o], DLY[lab][k])[1] < 0.05 and DLY[lab][o].mean() < DLY[lab][k].mean() for o in CAND if o != k))
+cols = [l for l in ['Spain 2018', 'NSW 2014', 'QLD 2014', 'SA 2014', 'TAS 2014', 'VIC-L 2014'] if l in labs]
+L = [r'\begin{table*}[t]\centering\caption{Day-ahead MASE on the test years}\label{tab:main}', r'\footnotesize\setlength{\tabcolsep}{4.5pt}', r'\begin{tabular}{l' + 'c' * len(cols) + 'cccc}', r'\toprule',
+     'Model & ' + ' & '.join(SH[c] for c in cols) + r' & Mean & Rank & In MCS & Sig.\ inferior \\', r'\midrule']
+for k, nmk in ROWS:
+    if not all(k in MAS[l] for l in cols): continue
+    cand_vals = {l: sorted(MAS[l][kk] for kk in CAND) for l in cols}
+    cells = [(r'\textbf{%.3f}' % MAS[l][k]) if (k in CAND and MAS[l][k] == cand_vals[l][0]) else ('%.3f' % MAS[l][k]) for l in cols]
+    tail = [f'{np.mean([MAS[l][k] for l in cols]):.3f}'] + ([f'{np.mean(RK_[k]):.2f}', f'{MCS_[k]}/{len(cols)}', f'{INF_[k]}/{len(cols)}'] if k in CAND else ['--', '--', '--'])
+    L.append(nmk + ' & ' + ' & '.join(cells) + ' & ' + ' & '.join(tail) + r' \\')
+    if k == 'SAFE': L.append(r'\quad seed SD & ' + ' & '.join(f'{SDS[l]:.3f}' for l in cols) + r' & & & & \\')
+    if k in ('ANC', 'CORR-lgbm', 'CycleNet', 'SCOMB'): L.append(r'\midrule')
+L += [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\raggedright MASE: mean absolute scaled error (scale: in-sample weekly seasonal naive). SAFE: mean over three seeds; networks and correctors: one seed (seed 0). Correctors: linear, MLP or LightGBM fitted to the residual of the anchor with the inputs, selection and refit of SAFE. Expert $\oplus$ network and SAFE $\oplus$ network: equal-weight average with the network chosen on the validation year. Bold: lowest MASE among the candidates (all rows except the seasonal naive). Rank: average rank over the six systems. In MCS: number of systems on which the model is in the 10\% model confidence set of the candidates. Sig.\ inferior: number of systems on which another candidate is significantly more accurate (Diebold--Mariano, 5\%).}', r'\end{table*}']
+open('tab_main.tex', 'w').write('\n'.join(L))
+mm = lambda k: np.mean([MAS[l][k] for l in cols]); netm = [mm(x) for x in NETS5]
+g_ = [100 * (1 - MAS[l]['SAFE'] / MAS[l]['ANC']) for l in cols]
+sigb = sum(dm_test(DLY[l]['ANC'], DLY[l]['SAFE'])[1] < 0.05 and DLY[l]['SAFE'].mean() < DLY[l]['ANC'].mean() for l in cols)
+sigw = sum(dm_test(DLY[l]['ANC'], DLY[l]['SAFE'])[1] < 0.05 and DLY[l]['SAFE'].mean() > DLY[l]['ANC'].mean() for l in cols)
+corrb = sum(min(MAS[l][k] for k in ('CORR-lin', 'CORR-mlp', 'CORR-lgbm')) < MAS[l]['SAFE'] for l in cols); linb = sum(MAS[l]['CORR-lin'] < MAS[l]['SAFE'] for l in cols)
+combb = sum(MAS[l]['COMB'] < MAS[l]['SAFE'] for l in cols); combs = sum(dm_test(DLY[l]['SAFE'], DLY[l]['COMB'])[1] < 0.05 and DLY[l]['COMB'].mean() < DLY[l]['SAFE'].mean() for l in cols)
+imp, gains = 0, []
+for l in cols:
+    b_ = R[l]['b']; fe_ = b_.load(S[l]['expert'])
+    for X in NETS5:
+        fx_ = b_.load(X)
+        if fx_ is None: continue
+        av_ = 0.5 * (fe_ + fx_); la_, lx_ = b_.daily(av_), b_.daily(fx_); gains.append(100 * (1 - b_.metrics(av_)['mase'] / b_.metrics(fx_)['mase']))
+        imp += dm_test(lx_, la_)[1] < 0.05 and la_.mean() < lx_.mean()
+LS = {'SIPS': 'FARX', 'BH': 'FARX-BH', 'BY': 'FARX-BY', 'PACF': 'FARX-PACF', 'MULTI': 'FARX-MULTI', 'ALL14': 'FARX14'}
+MASL = {l: {k: float(R[l]['b'].metrics(R[l]['b'].load(t))['mase']) for k, t in LS.items() if R[l]['b'].load(t) is not None} for l in cols}
+L = [r'\begin{table}[t]\centering\caption{Lag selectors for the functional autoregression (MASE)}\label{tab:lags}', r'\footnotesize\setlength{\tabcolsep}{3.2pt}', r'\begin{tabular}{l' + 'c' * len(cols) + 'c}', r'\toprule', 'Lags & ' + ' & '.join(SH[c] for c in cols) + r' & Mean \\', r'\midrule']
+NML = {'SIPS': 'SIPS (BH, mass rule)', 'BH': 'BH discoveries', 'BY': 'BY, mass rule', 'PACF': 'PACF of the mean', 'MULTI': 'SIPS on mean + 2 FPC scores', 'ALL14': 'All 14 lags'}
+for k in LS:
+    if all(k in MASL[l] for l in cols):
+        best_ = {l: min(MASL[l].values()) for l in cols}
+        L.append(NML[k] + ' & ' + ' & '.join((r'\textbf{%.3f}' if MASL[l][k] == best_[l] else '%.3f') % MASL[l][k] for l in cols) + f' & {np.mean([MASL[l][k] for l in cols]):.3f}' + r' \\')
+L += [r'\bottomrule', r'\end{tabular}', r'\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize\raggedright FARX with each lag set; calendar terms and ridge selection as in Section~IV. Bold: best per system. The lag sets are listed in the Supplement.}', r'\end{table}']
+open('tab_lags.tex', 'w').write('\n'.join(L)); scr_beats14 = sum(MASL[l]['SIPS'] < MASL[l]['ALL14'] for l in cols); multi_best = sum(MASL[l]['MULTI'] == min(MASL[l].values()) for l in cols)
+hcnt, hs_, ha_, hn_, afs, afa, dd = [], [], [], [], [], [], []
+for l in cols:
+    b_ = R[l]['b']; hm = b_.types['holiday']; am = np.r_[False, hm[:-1]] & ~hm; hcnt.append(int(hm.sum()))
+    ape = lambda p: np.abs(p * b_.sd + b_.mu - b_.y) / np.abs(b_.y) * 100
+    sa_ = np.mean([ape(p) for p in seeds(b_, 'SAFE')], 0).mean(1); an_ = ape(b_.load(R[l]['A'])).mean(1)
+    hs_.append(sa_[hm].mean()); ha_.append(an_[hm].mean()); afs.append(sa_[am].mean() if am.any() else np.nan); afa.append(an_[am].mean() if am.any() else np.nan); dd += list(sa_[hm] - an_[hm])
+hol_p = float(_ss.wilcoxon(dd).pvalue); hol_w = sum(a < b for a, b in zip(hs_, ha_))
+ISr, cov_ = [], []
+for l in cols:
+    b_ = R[l]['b']; y_, yv_ = b_.y, b_.yvz * b_.sd + b_.mu; al = 0.2; sc_ = lambda lo, hi, y: ((hi - lo) + 2 / al * (lo - y) * (y < lo) + 2 / al * (y - hi) * (y > hi)).mean()
+    vals = []
+    for s_ in range(3):
+        f = lambda k: np.load(f'{b_.dir}/{k}_SAFE_s{s_}.npy') * b_.sd + b_.mu
+        try: lo, hi, vlo, vhi = f('qlo'), f('qhi'), f('vqlo'), f('vqhi')
+        except FileNotFoundError: continue
+        e_ = np.maximum(vlo - yv_, yv_ - vhi); nv = len(e_); q_ = np.quantile(e_, min(1, np.ceil((1 - al) * (nv + 1)) / nv), axis=0); vals.append(sc_(lo - q_, hi + q_, y_)); cov_.append(float(((y_ >= lo - q_) & (y_ <= hi + q_)).mean()))
+    fe_, ve_ = b_.load(S[l]['expert']) * b_.sd + b_.mu, b_.load(S[l]['expert'], 'vpred') * b_.sd + b_.mu; r_ = yv_ - ve_
+    ISr.append(float(np.mean(vals)) / float(sc_(fe_ + np.quantile(r_, 0.1, 0), fe_ + np.quantile(r_, 0.9, 0), y_)))
+M6 = dict(AncNetLow=f'{100 * (1 - mm("ANC") / max(netm)):.0f}', AncNetHigh=f'{100 * (1 - mm("ANC") / min(netm)):.0f}', AncMean=f'{mm("ANC"):.3f}', NetMin=f'{min(netm):.3f}', NetMax=f'{max(netm):.3f}',
+          SafeMean=f'{mm("SAFE"):.3f}', SafeAncWins=str(sum(x > 0 for x in g_)), SafeAncGain=f'{np.mean(g_):.1f}', SafeAncSig=str(sigb), SafeAncSigWorse=str(sigw), SeedSDlo=f'{min(SDS[l] for l in cols):.3f}', SeedSDhi=f'{max(SDS[l] for l in cols):.3f}',
+          CorrBeatSafe=str(corrb), LinBeatSafe=str(linb), CombBeatsSafeM=str(combb), CombSigSafeM=str(combs), CombImp=str(imp), CombPairs=str(len(gains)), CombGainMedM=f'{np.median(gains):.1f}',
+          MCSsafe=str(MCS_['SAFE']), MCScomb=str(MCS_['COMB']), MCSfarxg=str(MCS_['FARXG']), RankBest=min(CAND, key=lambda k: np.mean(RK_[k])), ScreenBeatsAll=str(scr_beats14), MultiBest=str(multi_best),
+          HolMin=str(min(hcnt)), HolMax=str(max(hcnt)), HolTot=str(sum(hcnt)), HolSafeWins=str(hol_w), HolP=f'{hol_p:.2f}', AfterSafe=f'{np.nanmean(afs):.2f}', AfterAnc=f'{np.nanmean(afa):.2f}',
+          ISmin=f'{min(ISr):.2f}', ISmax=f'{max(ISr):.2f}', NISworse=str(sum(x > 1 for x in ISr)))
+open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in M6.items())); print('REVIEW', M6)
+print('RANKS', {k: round(float(np.mean(RK_[k])), 2) for k in CAND}); print('MCS', MCS_); print('INF', INF_)
+
+sw_ = sum(MAS[l]['SCOMB'] < MAS[l]['COMB'] for l in cols); ss_ = sum(dm_test(DLY[l]['COMB'], DLY[l]['SCOMB'])[1] < 0.05 and DLY[l]['SCOMB'].mean() < DLY[l]['COMB'].mean() for l in cols)
+sa_w = sum(MAS[l]['SCOMB'] < MAS[l]['SAFE'] for l in cols); sa_s = sum(dm_test(DLY[l]['SAFE'], DLY[l]['SCOMB'])[1] < 0.05 and DLY[l]['SCOMB'].mean() < DLY[l]['SAFE'].mean() for l in cols)
+g2 = [100 * (1 - MAS[l]['SCOMB'] / MAS[l]['COMB']) for l in cols]
+open('numbers.tex', 'a').write(''.join(f'\\newcommand{{\\{k}}}{{{v}}}\n' for k, v in dict(SCombBeatsComb=str(sw_), SCombSigComb=str(ss_), SCombBeatsSafe=str(sa_w), SCombSigSafe=str(sa_s), SCombGain=f'{np.mean(g2):.1f}', SCombMean=f'{mm("SCOMB"):.3f}', CombMeanM=f'{mm("COMB"):.3f}').items()))
+print('SCOMB', dict(beats_comb=sw_, sig=ss_, beats_safe=sa_w, sig_safe=sa_s, gain_vs_comb=np.round(g2, 1).tolist(), means={k: round(mm(k), 3) for k in ['ANC', 'SAFE', 'COMB', 'SCOMB', 'FARXG', 'FARX14G', 'CORR-lin']}))
+
+# wrap tab_by to the column width of the Computer Society template
+_tb = open('tab_by.tex').read()
+if 'resizebox' not in _tb:
+    _i, _j = _tb.find('\\begin{tabular}'), _tb.find('\\end{tabular}') + len('\\end{tabular}'); open('tab_by.tex', 'w').write(_tb[:_i] + '\\resizebox{\\columnwidth}{!}{' + _tb[_i:_j] + '}' + _tb[_j:])

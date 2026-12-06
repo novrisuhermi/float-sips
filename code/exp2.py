@@ -182,7 +182,7 @@ def run(a):
     if a.test_year and a.test_year != 2024: set_split(task, a.test_year)
     sfx = f'_y{a.test_year}' if a.test_year and a.test_year != 2024 else ''
     out = os.path.join(RES, a.data + ('_p1' if not sfx else sfx)); os.makedirs(out, exist_ok=True)
-    tag = f"{a.model}{'-' + a.abl.replace(',', '-') if a.abl else ''}{'-h' + str(a.hist_years) if a.hist_years else ''}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
+    tag = f"{a.model}{'-' + a.abl.replace(',', '-') if a.abl else ''}{'-h' + str(a.hist_years) if a.hist_years else ''}{'+G' if a.gate else ''}{'+L' if a.annual else ''}{'' if a.L == 364 else a.L}{('-' + a.tagx) if a.tagx else ''}_s{a.seed}"; info = dict(data=a.data, model=a.model, gate=a.gate, seed=a.seed); t0 = time.time()
     if a.annual:
         task.train = task.train[task.train[:, 1] >= a.L]
     h0 = max(0, task.split[0] - 365 * a.hist_years) if a.hist_years else 0
@@ -195,13 +195,15 @@ def run(a):
         def pf(P, D0=None, Pred=None):
             if a.model == 'Persistence' and D0 is not None: return task.Z[torch.as_tensor(P[:, 0]), D0 - 1]
             return task.float_batch(P, [lag], D0, Pred)[0][:, 0]
-    elif a.model in ('FAR', 'FARX', 'FARX14', 'FARXH', 'FARXH0', 'FARXG', 'FARXD'):
-        lags = list(range(1, 15)) if a.model == 'FARX14' else sp['lags']
+    elif a.model in ('FAR', 'FARX', 'FARX14', 'FARX14G', 'FARXH', 'FARXH0', 'FARXG', 'FARXD'):
+        lags = list(range(1, 15)) if a.model in ('FARX14', 'FARX14G') else sp['lags']
+        if os.environ.get('FLOAT_LAGS'): lags = json.loads(os.environ['FLOAT_LAGS'])   # lag-selector comparison
         B = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
-        spec_ = {'FARXH': ('H', True), 'FARXH0': ('H', False), 'FARXG': ('G', False), 'FARXD': ('GH', True)}
+        spec_ = {'FARXH': ('H', True), 'FARXH0': ('H', False), 'FARXG': ('G', False), 'FARX14G': ('G', False), 'FARXD': ('GH', True)}
         extra = a.model in spec_
         if extra:
-            LH = aligned_lag(task); LG = torch.full_like(LH, a.L); cals, inter = spec_[a.model]
+            cals, inter = spec_[a.model]; LH = aligned_lag(task) if 'H' in cals else None   # the holiday-aligned lag is needed only for the H variants
+            LG = torch.full_like(LH, a.L) if LH is not None else torch.full((task.Z.shape[1],), a.L, dtype=torch.long)
             Lmax = torch.maximum(LH, LG) if 'G' in cals and 'H' in cals else (LG if cals == 'G' else LH)
         ok = (lambda P: P[(P[:, 1] - Lmax[P[:, 1]].numpy()) >= h0]) if extra else (lambda P: P)
         def feats(P, D0=None, Pred=None):
@@ -278,6 +280,84 @@ def run(a):
         torch.save(model.state_dict(), os.path.join(out, f'model_{tag}.pt'))
         pf = lambda P, D0=None, Pred=None: f2(P, D0, Pred)[0]
         info.update(best_step=best_step, best_val=best[0], n_params=n_params(model), anchor=a.anchor, lags=lags, abl=sorted(ab), hist=hist)
+    elif a.model == 'CORR':
+        # residual correctors on exactly the target, inputs, anchor, selection and refit used by SAFE (Reviewer 2: linear, MLP, LightGBM)
+        Lann = a.L if a.anchor == 'FARXG' else None; lags = sp['lags'] + ([Lann] if Lann else [])
+        if Lann: task.train = task.train[task.train[:, 1] >= h0 + Lann]
+        trv = np.concatenate([task.train, task.val]); allp = np.concatenate([task.train, task.val, task.test])
+        farx = FARXSkip(task, sp['lags'], annual=Lann); farx.select(task.train, task.val); Bs = torch.tensor(bspline_basis(task.m, 12), dtype=torch.float32)
+        def raw(P, D0=None, Pred=None):
+            xl, _, ct, _ = task.float_batch(P, lags, D0, Pred); return xl, farx.predict(P, D0, Pred), calx(ct)
+        def design(P, D0=None, Pred=None):
+            xl, A, c = raw(P, D0, Pred)
+            return torch.cat([(torch.einsum('bkm,mn->bkn', xl, Bs) / task.m).reshape(len(P), -1), A @ Bs / task.m, c, torch.ones(len(P), 1)], 1), A
+        def rows(P, D0=None, Pred=None):
+            xl, A, c = raw(P, D0, Pred); b_, K, m_ = xl.shape
+            F = torch.cat([xl.permute(0, 2, 1).reshape(b_ * m_, K), A.reshape(-1, 1), torch.arange(m_).repeat(b_)[:, None].float(), c.repeat_interleave(m_, 0)], 1).numpy()
+            return F, A
+        def chunks(f, P, D0=None, Pred=None): return torch.cat([f(P[k:k + 2048], D0, Pred) for k in range(0, len(P), 2048)])
+        def mse(p, P): return float(((p - Y(P)) ** 2).mean())
+        def stage(Ptr, Pev, n_fix=None):
+            """fit on Ptr; select on Pev (stage one) or use n_fix (refit); returns predictor, selection value, complexity"""
+            k = a.corr
+            if k == 'lin':
+                Xt, At = design(Ptr); Rt = (Y(Ptr) - At).double(); Xt = Xt.double(); cand = [(None, 0.0)] if n_fix is None else []
+                lams = [n_fix] if n_fix is not None else [1e-3, 1e-2, 1e-1, 1, 10, 100, 1e3]
+                best = None
+                for lam in lams:
+                    if lam == 0: continue
+                    W = torch.linalg.solve(Xt.T @ Xt + lam * len(Xt) * 1e-3 * torch.eye(Xt.shape[1], dtype=torch.float64), Xt.T @ Rt)
+                    f = (lambda W_: (lambda P, D0=None, Pred=None: (lambda XA: XA[1] + (XA[0].double() @ W_).float())(design(P, D0, Pred))))(W)
+                    v = mse(chunks(f, Pev), Pev) if Pev is not None else 0.0
+                    if best is None or v < best[0]: best = (v, lam, f, int(W.numel()))
+                if n_fix is None:
+                    v0 = mse(chunks(lambda P, D0=None, Pred=None: raw(P, D0, Pred)[1], Pev), Pev)
+                    if v0 <= best[0]: return (lambda P, D0=None, Pred=None: raw(P, D0, Pred)[1]), v0, 0, 0
+                return best[2], best[0], best[1], best[3]
+            if k == 'lgbm':
+                import lightgbm as lgb
+                Ft, At = rows(Ptr); Rt = (Y(Ptr) - At).reshape(-1).numpy()
+                kw = dict(learning_rate=0.05, num_leaves=31, min_child_samples=40, subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0, n_jobs=1, verbose=-1, random_state=a.seed)
+                if n_fix is None:
+                    Fv, Av = rows(Pev); Rv = (Y(Pev) - Av).reshape(-1).numpy()
+                    m1 = lgb.LGBMRegressor(n_estimators=2000, **kw); m1.fit(Ft, Rt, eval_set=[(Fv, Rv)], callbacks=[lgb.early_stopping(100, verbose=False)])
+                    n_it = int(m1.best_iteration_ or 2000); pv = Av + torch.tensor(m1.predict(Fv, num_iteration=n_it).reshape(Av.shape), dtype=torch.float32)
+                    v, v0 = mse(pv, Pev), mse(Av, Pev)
+                    if v0 <= v: return (lambda P, D0=None, Pred=None: raw(P, D0, Pred)[1]), v0, 0, 0
+                    def fv(P, D0=None, Pred=None):
+                        F, A = rows(P, D0, Pred); return A + torch.tensor(m1.predict(F, num_iteration=n_it).reshape(A.shape), dtype=torch.float32)
+                    return fv, v, n_it, n_it
+                m2 = lgb.LGBMRegressor(n_estimators=max(1, n_fix), **kw); m2.fit(Ft, Rt)
+                def f(P, D0=None, Pred=None):
+                    F, A = rows(P, D0, Pred); return A + torch.tensor(m2.predict(F).reshape(A.shape), dtype=torch.float32)
+                return f, 0.0, n_fix, n_fix
+            if k == 'mlp':
+                X0, _ = design(Ptr[:2]); torch.manual_seed(a.seed)
+                net = nn.Sequential(nn.Linear(X0.shape[1], 128), nn.ReLU(), nn.Dropout(0.1), nn.Linear(128, 128), nn.ReLU(), nn.Dropout(0.1), nn.Linear(128, task.m))
+                nn.init.zeros_(net[-1].weight); nn.init.zeros_(net[-1].bias)   # update 0 returns the anchor
+                Xt, At = design(Ptr); Rt = Y(Ptr) - At; mu, sd = Xt.mean(0), Xt.std(0) + 1e-6; Xt = (Xt - mu) / sd
+                opt = torch.optim.Adam(net.parameters(), lr=a.lr); rng = np.random.default_rng(a.seed + 11)
+                def pred_fn(P, D0=None, Pred=None):
+                    X, A = design(P, D0, Pred); net.eval()
+                    with torch.no_grad(): return A + net((X - mu) / sd)
+                steps = a.steps if n_fix is None else n_fix; best = (mse(chunks(pred_fn, Pev), Pev), 0, {q: v.clone() for q, v in net.state_dict().items()}) if n_fix is None else None; bad = 0
+                for s_ in range(1, steps + 1):
+                    net.train(); idx = rng.integers(0, len(Xt), 64); loss = ((net(Xt[idx]) - Rt[idx]) ** 2).mean()
+                    opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step()
+                    if n_fix is None and s_ % 100 == 0:
+                        v_ = mse(chunks(pred_fn, Pev), Pev)
+                        if v_ < best[0]: best = (v_, s_, {q: v.clone() for q, v in net.state_dict().items()}); bad = 0
+                        else:
+                            bad += 1
+                            if bad >= 8: break
+                if n_fix is None: net.load_state_dict(best[2]); return pred_fn, best[0], best[1], sum(p.numel() for p in net.parameters())
+                return pred_fn, 0.0, n_fix, sum(p.numel() for p in net.parameters())
+        farx.build(task.train, allp, nfold=5); f1, best_val, sel, npar = stage(task.train, task.val)
+        np.save(os.path.join(out, f'vpred_{tag}.npy'), chunks(f1, task.val).numpy().astype(np.float32))
+        farx.build(trv, allp, nfold=5)
+        if sel == 0: pf = lambda P, D0=None, Pred=None: raw(P, D0, Pred)[1]
+        else: pf, _, _, npar = stage(trv, None, n_fix=sel)
+        info.update(best_val=best_val, corr=a.corr, selected=sel, fallback=bool(sel == 0), n_params=int(npar), anchor=a.anchor, lags=lags)
     elif a.model == 'LGBM':
         # trees cannot extrapolate a growing level, so every curve is expressed as a deviation from the mean of the last 7 days
         import lightgbm as lgb
@@ -365,6 +445,6 @@ def run(a):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--tagx', default=''); ap.add_argument('--corr', default='lin'); ap.add_argument('--data', default='EJ'); ap.add_argument('--model', default='FLOATX'); ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--steps', type=int, default=2000); ap.add_argument('--lr', type=float, default=1e-3); ap.add_argument('--gate', action='store_true'); ap.add_argument('--vonly', action='store_true'); ap.add_argument('--test_year', type=int, default=None); ap.add_argument('--annual', action='store_true'); ap.add_argument('--L', type=int, default=364); ap.add_argument('--anchor', default='FARXG'); ap.add_argument('--abl', default=''); ap.add_argument('--hist_years', type=int, default=0)
     run(ap.parse_args())

@@ -61,3 +61,10 @@
   literature) in the manuscript, Fig. 1, README and code comments; the anchor is related to the anchor boxes of Faster
   R-CNN (Ren et al., IEEE TPAMI 2017), calendar-specialised experts to Devaine et al. (Machine Learning 2013), and
   non-inferiority to the FDA guidance of November 2016. PROTOCOL.md is unchanged.
+- 2026-12-06 D19. Pre-submission review and reframing. The registered gate 2 failed on both conditions (D12, D13), so the
+  manuscript now reports SAFE as the tested question: title "What Does a Neural Correction Add to Functional Autoregression? A Fair
+  Benchmark for Day-Ahead Electricity Demand Curves", Computer Society template, a table of registered rules, deviations and outcomes,
+  SIPS described as a magnitude heuristic and SIPS-L as a diagnostic, Proposition 6 restated as the excess risk of the stage-one checkpoint,
+  the Faster R-CNN and FDA references of D18 removed. Exploratory analyses added after the review (not registered): residual correctors
+  (linear, MLP, LightGBM; exp2.py --model CORR), lag selectors (FLOAT_LAGS), FARX14G, SAFE averaged with a validation-chosen network, and a
+  third SAFE seed on every system (code/jobs.py). Networks keep one seed; the registered tuning stage was not run.

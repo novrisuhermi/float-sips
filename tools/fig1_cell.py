@@ -83,7 +83,7 @@ ax = fig.add_axes([0.522, 0.595, 0.105, 0.185]); rr = [L[q_]['r'] for q_ in keys
 ax.bar(range(5), rr, width=0.7, color=[RED if L[q_]['selected'] else GREY for q_ in keys]); ax.axhline(0, color='k', lw=0.4)
 ax.axhline(1.96 / np.sqrt(L['365']['n']), color=TXT, lw=0.5, ls='--'); ax.set_xticks(range(5)); ax.set_xticklabels(keys, fontsize=5.06, rotation=40, ha='right', rotation_mode='anchor')
 clean(ax, left=True); ax.set_yticks([0, 0.1, 0.2]); ax.set_title('SIPS-L: resid. corr.', fontsize=6.38, color=RED, pad=1.5)
-fig.text(0.4825, 0.548, 'red: lags selected at FDR 5%', ha='center', fontsize=6.16, color='#17202a')
+fig.text(0.4825, 0.548, 'red: lags kept by the screening', ha='center', fontsize=6.16, color='#17202a')
 # ---------------- III
 for j_, (bb, tt) in enumerate([(b1, '$\\beta_{1}(t,s)$'), (b364, '$\\beta_{364}(t,s)$')]):
     ax = fig.add_axes([0.678 + 0.1 * j_, 0.668, 0.08, 0.212]); v = np.abs(bb).max()

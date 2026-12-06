@@ -1,0 +1,1 @@
+Stored forecasts on the standardised scale (pred_* test, vpred_* validation, qlo/qhi quantiles), one archive per system, keyed by model tag and seed, so the tests and tables can be recomputed without rerunning the models.
