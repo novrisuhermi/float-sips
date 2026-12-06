@@ -68,3 +68,7 @@
   the Faster R-CNN and FDA references of D18 removed. Exploratory analyses added after the review (not registered): residual correctors
   (linear, MLP, LightGBM; exp2.py --model CORR), lag selectors (FLOAT_LAGS), FARX14G, SAFE averaged with a validation-chosen network, and a
   third SAFE seed on every system (code/jobs.py). Networks keep one seed; the registered tuning stage was not run.
+- 2026-12-06 D20. The registered final stage (PROTOCOL §6: 20 configurations chosen on validation and five seeds for every neural model,
+  SAFE included) is prepared for Google Colab: final_stage/run_final.py resumes finished runs, runs the models of the paper by default,
+  logs every run and reuses the selection run as seed 0; tools/final_stage_colab.ipynb runs it with the results kept on Google Drive.
+  Its results will replace the single-seed, fixed-setting networks and the three-seed SAFE in the tables once available.
