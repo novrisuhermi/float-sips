@@ -159,7 +159,7 @@ ax[1].set_xticks(np.arange(ro.shape[1]) + 0.4 - w_ / 2); ax[1].set_xticklabels([
 ax[2].set_xticks([0, 6, 12, 18, 24]); ax[2].set_xlabel('hour of day', fontsize=5.7, labelpad=1); ax[2].set_title('(c) gate over the day', fontsize=6.3, loc='left', pad=2); ax[2].set_ylabel('mean gate value $g(t,c)$', fontsize=5.7, labelpad=1.5)
 for a in ax: [s.set_visible(False) for s in (a.spines['top'], a.spines['right'])]; a.tick_params(labelsize=5.3, length=1.5, pad=1)
 fig.legend(loc='upper center', ncol=3, fontsize=5.7, frameon=False, bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=1.4)
-fig.savefig('fig_interp.pdf'); fig.savefig('/home/claude/repo/docs/assets/safe_interpretation.png', dpi=220, facecolor='white')
+fig.savefig('fig_interp.pdf')
 print(json.dumps({k: v for k, v in M.items()}, indent=0)[:1500])
 # keep every single-column table within the column width
 import glob as _g
@@ -279,7 +279,7 @@ for tl in axr.get_yticklabels():
     if tl.get_text() == 'SAFE': tl.set_color('#c0392b'); tl.set_fontweight('bold')
     if tl.get_text().startswith('Anchor'): tl.set_fontstyle('italic')
 axr.tick_params(length=0, pad=1.5); [s_.set_visible(False) for s_ in axr.spines.values()]
-figr.savefig('fig_rank.pdf'); figr.savefig('/home/claude/repo/docs/assets/ranks.png', dpi=220, facecolor='white')
+figr.savefig('fig_rank.pdf')
 
 # ---------- sentences that replace the former supplementary tables
 nbysame, nl, nlk = 0, 0, 0
@@ -410,7 +410,7 @@ for fn_, (cap_, note_) in CAPN.items():
 
 # ---------- web figures and README for the GitHub repository (large type, sized for ~900 px display)
 import matplotlib.patches as mpatches, re as _re
-WEB = '/home/claude/repo/docs/assets'
+WEB = os.environ.get('SAFE_ASSETS', 'docs/assets'); README_PATH = os.environ.get('SAFE_README', 'README.md')
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'mathtext.fontset': 'dejavusans', 'axes.unicode_minus': True})
 def _clean(a):
     for s_ in ('top', 'right'): a.spines[s_].set_visible(False)
@@ -527,10 +527,9 @@ gain vanishes or turns negative (mean {fx(mac['HGainTwo'])}%). SAFE is best used
 code/            data loaders, SIPS and SIPS-L, FARX experts, SAFE, neural baselines, drivers and benchmark
 tools/           table and figure generator used for the paper and this README
 results/         aggregate results only (screening statistics, benchmark summaries)
-final_stage/     scripts for the full protocol (tuning budgets, five seeds) on a larger machine
+final_stage/     equal-budget tuning and five seeds for every model, for a larger machine
+audit/           zero-shot check of foundation models, not part of the paper's comparison
 docs/assets/     figures used in this README
-PROTOCOL.md      pre-registered protocol            DECISIONS.md    decision log and deviations
-RESULTS_LOG.md   experiment log, including designs that did not work
 ```
 
 ## Quick start
@@ -541,6 +540,7 @@ pip install -r requirements.txt
 export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
 
 python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
+python code/run_set.py NSW2y QLD2y VICL2y SA2y TAS2y   # same systems with two training years (history length)
 python code/bench.py                            # expert selection, combinations, tests, results/summary.json
 ```
 
@@ -553,19 +553,5 @@ All data are public.
 | NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min |
 | same, short history | same files, training years 2011–2012 | 30 min |
 | Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h |
-
-## Protocol
-
-The splits, selection rules, metrics and decision criteria were committed in [`PROTOCOL.md`](PROTOCOL.md) before the main experiments;
-every deviation is recorded in [`DECISIONS.md`](DECISIONS.md).
-
-## Citation
-
-N. Suhermi, M. S. Akbar, Suhartono, A. E. Wijayanti and D. W. Saputra, *Statistically Anchored Functional Experts: Functional Neural
-Networks for Forecasting Multi-Seasonal Functional Data*, manuscript in preparation, 2026.
-
-## Contact
-
-Novri Suhermi, Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia — novri.suhermi@its.ac.id
 """
-open('/home/claude/repo/README.md', 'w').write(README); print('README written', len(README))
+open(README_PATH, 'w').write(README); print('README written', len(README))

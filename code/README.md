@@ -1,21 +1,17 @@
-# FLOAT: SARIMA-Guided Functional Lag-Operator Attention -- reproducibility code
+# Code
 
-Requirements: Python 3.12, PyTorch 2.x (CPU is sufficient), numpy, pandas, scipy, statsmodels, holidays, pyreadr,
-openpyxl, matplotlib. Baselines use the official Time-Series-Library (github.com/thuml/Time-Series-Library) and the
-official CycleNet / SparseTSF repositories (github.com/ACAT-SCUT/CycleNet, github.com/lss-1138/SparseTSF);
-in `tslib/layers/Embed.py` and `tslib/models/TiDE.py` add the key `'c': 7` to `freq_map` (seven calendar time marks).
+Python 3.12 and PyTorch 2.x; a CPU is sufficient. The neural baselines use the official Time-Series-Library
+(github.com/thuml/Time-Series-Library) and CycleNet (github.com/ACAT-SCUT/CycleNet) code, installed by `setup_baselines.sh`.
 
-Files
-- `data.py`      : loaders (East Java workbook - confidential, not included; Victoria from tsibbledata::vic_elec),
-                   calendar attributes (day of week, holiday, festival offset, Ramadan, day of year), splits.
-- `sips.py`      : SIPS - stepwise regression-SARIMA on the daily aggregate, AR(infinity) pi-weights, delta-method
-                   standard errors, Akaike-weighted averaging, BH-FDR + pi-mass selection; PACF baseline; SIPS-K.
-- `run_sips.py`  : runs SIPS / PACF / SIPS-K on a data set and writes `sips_<data>.json`.
-- `float_model.py`: the FLOAT network (FKO integral-kernel blocks, daypart lag attention, FAR path, warm start).
-- `exp.py`       : unified training/evaluation protocol for FLOAT, the nine deep baselines, FAR and naive references.
-                   Example: `python exp.py --data EJ --model FLOAT --variant sips --seed 0 --multi` (--multi adds recursive 1-7-day forecasts)
-                   Ablation variants: full14, pacf, multi, nocal, noattn, nofko, nolin, noprior, nowarm.
-- `sim.py`       : Monte Carlo study (S1 linear level-preserving, S2 nonlinear with special days, S3 invisible lag).
-                   `python sim.py --mode screen --scen S1 --reps 0-11` ; `python sim.py --mode forecast --scen S2 --reps 0-0`
-- `post.py`      : metrics, Diebold-Mariano tests, model confidence sets, LaTeX tables and figures.
-- `runner_fg.py` : time-boxed sequential job runner used on a single CPU core.
+| File | Content |
+|---|---|
+| `data.py` | loaders for the AEMO state demand (NSW, QLD, SA, TAS, VIC) and the Spanish load, their two-training-year variants (`<SYSTEM>2y`), calendar attributes (weekday, public holiday, Christmas window, annual phase) and the training, validation and test splits |
+| `sips.py`, `run_sips.py` | SIPS: weekly regression-SARIMA of the daily aggregate, AR(∞) π-weights with delta-method standard errors, Benjamini–Hochberg FDR control; writes `sips_<SYSTEM>.json` |
+| `sips_long.py` | SIPS-L: residual autocorrelations at 357, 364, 365, 371 and 728 days with FDR control and the validation gate |
+| `exp2.py` | the statistical experts FARX, FARXG and FARX14 (functional autoregressions with calendar coefficient functions, ridge, closed form, cross-fitting) and SAFE |
+| `safe_model.py`, `float_model.py` | the SAFE network: functional tokens with FiLM, low-rank spline integral operators, calendar-queried daypart attention, calendar-routed experts, gate and quantile offsets |
+| `exp.py` | common training and evaluation protocol and the neural baselines (TimeXer, SegRNN, iTransformer, DLinear, CycleNet) with the calendar head |
+| `run_set.py` | one system end to end: SIPS, SIPS-L, experts, anchor choice on validation, SAFE and the baselines |
+| `bench.py`, `post.py` | expert selection, combinations, Diebold–Mariano tests, model confidence sets and `results/summary.json` |
+
+Environment variables: `FLOAT_DATA` (data folder), `FLOAT_RES` (results), `FLOAT_TSLIB` and `FLOAT_CYCLENET` (baseline code).

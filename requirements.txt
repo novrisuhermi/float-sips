@@ -4,9 +4,6 @@ pandas
 scipy
 statsmodels
 holidays
-pyreadr
-openpyxl
 matplotlib
-lightgbm
 einops
 reformer_pytorch

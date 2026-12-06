@@ -53,3 +53,6 @@
 - 2026-12-06 D16. Time-series foundation models are excluded from the manuscript entirely: their pretraining corpora
   contain the public test series (D14), so their errors are not comparable. The evidence stays in this log and in
   results/tsfm_results.jsonl in case a reviewer asks.
+- 2026-12-06 D17. Repository aligned with the manuscript: README rewritten; the roadmap, the revision results log, scripts not
+  used in the paper and the East Java and vic_elec result files removed; results/summary.json and results/sips_long.json keep
+  the six public systems; the foundation-model check (D14, D16) moved to audit/foundation_models/. Repository renamed to safe.

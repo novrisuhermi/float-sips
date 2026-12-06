@@ -5,7 +5,7 @@ Context: the last CONTEXT_DAYS of readings before each test day; horizon: one da
 $FLOAT_RES/tsfm/<SYSTEM>_<MODEL>.npy with shape (test days, m), in the original units.
 """
 import os, sys, numpy as np
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'code'))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.join(ROOT, 'code'))
 import data
 RES = os.environ.get('FLOAT_RES', os.path.join(ROOT, 'results')); CONTEXT_DAYS = 28
 

@@ -522,7 +522,16 @@ def multi_day():
     summary['multi'] = {ds: {mm: {kk: vv for kk, vv in r.items() if kk != 'd_avg'} for mm, r in res.items()} for ds, res in out.items()}
 
 
-import figcheck
+try:
+
+
+    import figcheck
+
+
+except ImportError:
+
+
+    figcheck = None
 
 
 def eff_table(allres):

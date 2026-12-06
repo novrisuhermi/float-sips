@@ -67,10 +67,9 @@ gain vanishes or turns negative (mean −1.74%). SAFE is best used with several 
 code/            data loaders, SIPS and SIPS-L, FARX experts, SAFE, neural baselines, drivers and benchmark
 tools/           table and figure generator used for the paper and this README
 results/         aggregate results only (screening statistics, benchmark summaries)
-final_stage/     scripts for the full protocol (tuning budgets, five seeds) on a larger machine
+final_stage/     equal-budget tuning and five seeds for every model, for a larger machine
+audit/           zero-shot check of foundation models, not part of the paper's comparison
 docs/assets/     figures used in this README
-PROTOCOL.md      pre-registered protocol            DECISIONS.md    decision log and deviations
-RESULTS_LOG.md   experiment log, including designs that did not work
 ```
 
 ## Quick start
@@ -81,6 +80,7 @@ pip install -r requirements.txt
 export FLOAT_DATA=data FLOAT_RES=results FLOAT_TSLIB=tslib FLOAT_CYCLENET=cyclenet
 
 python code/run_set.py NSW QLD VICL SA TAS ES   # per system: SIPS, SIPS-L, experts, SAFE, networks
+python code/run_set.py NSW2y QLD2y VICL2y SA2y TAS2y   # same systems with two training years (history length)
 python code/bench.py                            # expert selection, combinations, tests, results/summary.json
 ```
 
@@ -93,17 +93,3 @@ All data are public.
 | NSW, QLD, SA, TAS, VIC | AEMO demand 2007–2014, `tsibbledata/data-raw/vic_elec/<STATE>2015` | 30 min |
 | same, short history | same files, training years 2011–2012 | 30 min |
 | Spain | ENTSO-E total load 2015–2018 via the *darts* repository | 1 h |
-
-## Protocol
-
-The splits, selection rules, metrics and decision criteria were committed in [`PROTOCOL.md`](PROTOCOL.md) before the main experiments;
-every deviation is recorded in [`DECISIONS.md`](DECISIONS.md).
-
-## Citation
-
-N. Suhermi, M. S. Akbar, Suhartono, A. E. Wijayanti and D. W. Saputra, *Statistically Anchored Functional Experts: Functional Neural
-Networks for Forecasting Multi-Seasonal Functional Data*, manuscript in preparation, 2026.
-
-## Contact
-
-Novri Suhermi, Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia — novri.suhermi@its.ac.id

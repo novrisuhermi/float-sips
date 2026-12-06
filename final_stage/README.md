@@ -1,15 +1,13 @@
-# Final stage (to run outside the authoring environment)
+# Equal-budget tuning and five seeds
 
-The manuscript reports the networks with one seed and their default configurations (PROTOCOL v2, amendment). This
-folder completes section 6 of the protocol on a machine with several cores or a GPU.
+The paper runs the neural baselines with the default configurations of their official implementations. This folder repeats the
+benchmark with an equal tuning budget for every model on a machine with several cores or a GPU.
 
-1. `python final_stage/run_final.py NSW QLD SA TAS VICL ES EJ` - 20 configurations per model and system (equal budget,
-   selected on validation, the official default included), then five seeds of the selected configuration.
-   Expect several hours per system on a single GPU. Results: `$FLOAT_RES/final/<SYSTEM>_p1/`.
-2. Time-series foundation models (zero shot): open `final_stage/tsfm_colab.ipynb` in Google Colab (free GPU), or run
-   `python final_stage/tsfm_remote.py SeasonalNaive Chronos2 TimesFM25 > tsfm_results.jsonl` on any machine with internet access.
-   Older entry point: `python final_stage/tsfm_zero_shot.py` exports the test contexts and
-   runs Chronos-2 and TimesFM 2.5 if their packages are installed. The model calls were written against the public
-   package documentation and could not be tested in the authoring environment; check them against the current READMEs.
-   Results on public sets must be flagged: these sets may be part of the models' pretraining corpora.
-3. Re-run `code/bench.py` with `FLOAT_RES` pointing to the final results and rebuild the tables.
+```bash
+python final_stage/run_final.py NSW QLD SA TAS VICL ES
+```
+
+For every system and model, 20 configurations are drawn (the official default is always one of them), each is trained once and the
+one with the lowest validation error is kept; five seeds of that configuration are then refitted on training and validation data and
+forecast the test year. Results are written to `$FLOAT_RES/final/<SYSTEM>_p1/` with the usual file names, so `code/bench.py` reads
+them directly.

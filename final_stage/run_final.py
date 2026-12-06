@@ -1,9 +1,9 @@
-"""Final stage of PROTOCOL section 6, to run on a multi-core or GPU machine.
+"""Equal-budget tuning and five seeds for every model, to run on a multi-core or GPU machine.
 
 For every system and model: draw 20 configurations (the official default is always one of them), train each with seed 0
 and keep the one with the lowest validation error; then run five seeds of that configuration with refit and test
 forecasts. Results go to $FLOAT_RES/final/<SYSTEM>_p1/ with the usual file names, so code/bench.py can read them.
-Usage:  python final_stage/run_final.py NSW QLD SA TAS VICL ES EJ      (EJ needs the private workbook)
+Usage:  python final_stage/run_final.py NSW QLD SA TAS VICL ES
 """
 import os, sys, json, glob, shutil, random, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); CODE = os.path.join(ROOT, 'code')
@@ -18,7 +18,7 @@ SPACE = {
     'CycleNet': dict(model_type=['linear', 'mlp'], d_model=[256, 512], lr=[1e-4, 5e-4, 1e-3, 5e-3]),
     'SAFE': dict(c=[16, 32, 64], rank=[4, 8], heads=[2, 4], n_exp=[2, 4, 8], drop=[0.0, 0.1, 0.2], lr=[3e-4, 1e-3]),
 }
-ANCHOR = dict(EJ='FARXG', ES='FARX', NSW='FARX', QLD='FARXG', SA='FARXG', TAS='FARXG', VICL='FARX')
+ANCHOR = dict(ES='FARX', NSW='FARX', QLD='FARXG', SA='FARXG', TAS='FARXG', VICL='FARX')
 
 
 def run(system, model, cfg, seed, res):

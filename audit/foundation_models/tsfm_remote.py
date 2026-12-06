@@ -7,7 +7,7 @@ original units, so that MASE, Diebold-Mariano tests and model confidence sets ar
 East Java is not included (the data are not public).
 """
 import os, sys, json, time, hashlib, urllib.request, numpy as np
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.environ.setdefault('FLOAT_DATA', os.path.join(ROOT, 'data_public'))
 sys.path.insert(0, os.path.join(ROOT, 'code'))
 TS = 'https://raw.githubusercontent.com/tidyverts/tsibbledata/master/data-raw/vic_elec/{}2015/{}'
