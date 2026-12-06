@@ -1,6 +1,7 @@
 """One data set end to end: SIPS, SIPS-L, experts, anchor chosen on validation, SAFE, networks (skips finished steps)."""
 import sys, os, json, subprocess, time
-PY = sys.executable; C = os.path.dirname(os.path.abspath(__file__)); RES = os.environ.get('FLOAT_RES', 'results')
+import os, sys as _s
+PY = _s.executable; C = os.path.dirname(os.path.abspath(__file__)); RES = os.environ.get('FLOAT_RES', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results'))
 sys.path.insert(0, C)
 
 

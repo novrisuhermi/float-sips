@@ -6,10 +6,11 @@ ram = Ramadan flag, doy), chronological split (train, val, test) in days.
 """
 import gzip, os, re, json, numpy as np, pandas as pd, holidays
 
-DATA = os.environ.get('FLOAT_DATA', '/home/claude/data')
-RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.environ.get('FLOAT_DATA', os.path.join(ROOT, 'data'))
+RES = os.environ.get('FLOAT_RES', os.path.join(ROOT, 'results'))
 EJ_XLSX = '/mnt/user-data/uploads/BKJP_REAL.xlsx'
-FTS = '/home/claude/prev/ffarx/FFARX_AppliedEnergy_submission/code/fts_core.py'
+FTS = os.environ.get('FLOAT_FTS', os.path.join(ROOT, 'code', 'fts_core.py'))
 
 
 def _dict_from(src, name):

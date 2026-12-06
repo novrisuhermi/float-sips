@@ -1,13 +1,13 @@
 """Post-processing: metrics, DM tests, model confidence sets, LaTeX tables, figures and a text summary."""
 import os, sys, json, glob, numpy as np, pandas as pd
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy import stats
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'font.size': 8, 'axes.titlesize': 8,
                      'axes.labelsize': 8, 'legend.fontsize': 7, 'xtick.labelsize': 7, 'ytick.labelsize': 7, 'pdf.fonttype': 42})
-RES = __import__('os').environ.get('FLOAT_RES', 'results'); OUT = __import__('os').environ.get('FLOAT_OUT', 'figures')
+RES = os.environ.get('FLOAT_RES', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results')); OUT = os.environ.get('FLOAT_OUT', '.')
 BASE = ['Persistence', 'SeasonalNaive', 'FAR', 'DLinear', 'SparseTSF', 'CycleNet', 'TiDE', 'SegRNN', 'TimeMixer',
         'PatchTST', 'iTransformer', 'TimeXer', 'FLOAT']
 LABEL = {'SeasonalNaive': 'Seasonal naive', 'FAR': 'FAR (SIPS lags)', 'FLOAT': 'FLOAT (ours)'}

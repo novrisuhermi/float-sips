@@ -9,12 +9,14 @@ import sys, os, json, time, math, argparse, importlib
 from types import SimpleNamespace
 import numpy as np, torch, torch.nn as nn
 
-sys.path.insert(0, '/home/claude/code'); sys.path.insert(0, '/home/claude/tslib'); sys.path.insert(0, '/home/claude/cyclenet')
+_HERE = os.path.dirname(os.path.abspath(__file__)); _ROOT = os.path.dirname(_HERE)
+TSLIB = os.environ.get('FLOAT_TSLIB', os.path.join(_ROOT, 'tslib')); CYCLENET = os.environ.get('FLOAT_CYCLENET', os.path.join(_ROOT, 'cyclenet'))
+sys.path.insert(0, _HERE); sys.path.insert(0, TSLIB); sys.path.insert(0, CYCLENET)
 import data
 from float_model import FLOAT, n_params
 
 torch.set_num_threads(1)
-RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+RES = os.environ.get('FLOAT_RES', os.path.join(_ROOT, 'results'))
 
 
 class Task:
@@ -109,7 +111,7 @@ class Seq(nn.Module):
                                   'cycle': 7 * m, 'model_type': 'mlp', 'use_revin': True, 'period_len': m})
         if name in ('CycleNet', 'SparseTSF'):
             import importlib.util as iu
-            spec = iu.spec_from_file_location(name, f'/home/claude/cyclenet/models/{name}.py')
+            spec = iu.spec_from_file_location(name, os.path.join(CYCLENET, 'models', f'{name}.py'))
             mod = iu.module_from_spec(spec); spec.loader.exec_module(mod)
             if name == 'CycleNet':
                 args.d_model = 256

@@ -4,10 +4,10 @@ autocorrelation r_L is tested with the Bartlett approximation sqrt(n_L) r_L ~ N(
 import sys, json, numpy as np, pandas as pd, warnings
 from scipy import stats
 from statsmodels.tsa.statespace.sarimax import SARIMAX
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data, sips
 warnings.filterwarnings('ignore')
-RES = __import__('os').environ.get('FLOAT_RES', 'results')
+RES = os.environ.get('FLOAT_RES', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results'))
 
 
 def screen_long(name, Y=None, q=0.05):

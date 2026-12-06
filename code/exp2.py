@@ -11,11 +11,11 @@ Learned models: the number of updates (boosting rounds, ridge penalty) is select
 model is refitted on training + validation data and forecasts the test year one to seven days ahead (recursively).
 """
 import sys, os, json, time, argparse, numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as Fn
-sys.path.insert(0, '/home/claude/code')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from exp import Task, Seq, fit
 from float_model import FLOAT, n_params, bspline_basis
 torch.set_num_threads(1)
-RES = os.environ.get('FLOAT_RES', '/home/claude/res')
+RES = os.environ.get('FLOAT_RES', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results'))
 NCF = 28
 
 
